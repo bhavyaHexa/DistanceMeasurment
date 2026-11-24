@@ -1,17 +1,25 @@
 import { makeAutoObservable, observableShallow } from 'mobx';
 import type { PointEnd, Vec3 } from '@/types/geometry';
-import type { MeasureMode, Measurement, MeasurementKind, SliceCut, ViewInfo } from '@/types/measurement';
+import type { MeasureMode, Measurement, MeasurementKind, PlaneSize, SliceCut, ViewInfo } from '@/types/measurement';
 import type { SavedMeasurement } from '@/types/projectFile';
 import { buildMeasurementsCsv } from '@/utils/csv';
 import { distance, segmentLength } from '@/utils/geometry';
 import { makeId } from '@/utils/ids';
 import { MEASURE_COLORS } from '@/utils/measureColors';
-import { sliceLength, sliceModel } from '@/utils/slice';
+import { planeFrame, sliceLength, sliceModel, type PlaneFrame } from '@/utils/slice';
 import { formatLength, sceneToUnit } from '@/utils/units';
 import type { RootStore } from './RootStore';
 
 /** Default reported length for new measurements: the vertical component. */
 const DEFAULT_MODE: MeasureMode = 'y';
+
+/** The cutting plane is drawn this many times the model's radius across until it is resized. */
+const DEFAULT_PLANE_FACTOR = 2.4;
+/** The plane cannot be made smaller than this fraction of the model's radius, or moved farther than OFFSET_FACTOR times it. */
+const MIN_PLANE_FACTOR = 0.05;
+const OFFSET_FACTOR = 1.5;
+/** The plane's grab handle floats this fraction of the model's radius in front of it, so it does not hide the cut. */
+const KNOB_FACTOR = 0.12;
 
 /**
  * The measurement list. Items are replaced (never mutated) on change, so the shallow
@@ -24,6 +32,8 @@ export class MeasurementStore {
   selectedId: string | null = null;
   /** Row whose name is being edited inline. */
   renamingId: string | null = null;
+  /** The slice whose plane is being adjusted (shown, with handles) rather than its measured length. */
+  planeEditId: string | null = null;
   private nextColorIndex = 0;
 
   private readonly root: RootStore;
@@ -60,7 +70,21 @@ export class MeasurementStore {
     return sceneLength === null ? '—' : this.formatScene(sceneLength);
   }
 
-  /** A slice's arc length or loop perimeter in the display unit, or '—' if it has none. */
+  /** True while `id` is the selected slice and its plane is being adjusted. */
+  isAdjustingPlane(id: string): boolean {
+    return this.planeEditId === id && this.selectedId === id;
+  }
+
+  toggleAdjustingPlane(id: string) {
+    this.planeEditId = this.planeEditId === id ? null : id;
+  }
+
+  /** Any scene length in the display unit. */
+  formatSceneLength(sceneLength: number): string {
+    return this.root.calibration.metersPerSceneUnit === null ? '—' : this.formatScene(sceneLength);
+  }
+
+  /** A slice's measured part or loop perimeter in the display unit, or '—' if it has none. */
   formatSliceLength(m: Measurement, which: 'arc' | 'loop'): string {
     const result = m.slice?.result;
     if (!result || this.root.calibration.metersPerSceneUnit === null) return '—';
@@ -111,7 +135,18 @@ export class MeasurementStore {
     }
     const slice: SliceCut | null =
       placing.kind === 'slice' && view
-        ? { viewDir: view.direction, eye: view.position, tilt: 0, flipped: false, loop: false, result: null }
+        ? {
+            viewDir: view.direction,
+            tilt: 0,
+            offset: 0,
+            size: null,
+            // The measured part starts out as the stretch between the two clicks.
+            start: placing.a,
+            end: point,
+            flipped: false,
+            loop: false,
+            result: null,
+          }
         : null;
     this.update(placing.id, slice ? { b: point, slice } : { b: point });
     this.placingId = null;
@@ -155,10 +190,71 @@ export class MeasurementStore {
     this.update(id, { selectedAxis: mode });
   }
 
-  /** Changes a slice's settings (tilt, which arc, arc or loop) and cuts the model again. */
-  setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'flipped' | 'loop'>>) {
+  /** Changes a slice's settings (plane tilt, offset and size, which way round, part or loop) and cuts again. */
+  setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'offset' | 'size' | 'flipped' | 'loop'>>) {
     const slice = this.items.find((m) => m.id === id)?.slice;
     if (slice) this.update(id, { slice: { ...slice, ...patch } });
+  }
+
+  /** Moves one end of a slice's measured part; it snaps onto the nearest point of the cut outline. */
+  moveCutEnd(id: string, end: 'start' | 'end', point: Vec3) {
+    const slice = this.items.find((m) => m.id === id)?.slice;
+    if (slice) this.update(id, { slice: { ...slice, [end]: point } });
+  }
+
+  /** The cutting plane of a slice, and the middle of A-B that it is offset from. */
+  slicePlane(m: Measurement): { frame: PlaneFrame; middle: Vec3 } | null {
+    if (!m.slice || !m.a || !m.b) return null;
+    const frame = planeFrame(m.a, m.b, m.slice.viewDir, m.slice.tilt, m.slice.offset);
+    const middle = planeFrame(m.a, m.b, m.slice.viewDir, m.slice.tilt, 0)?.center;
+    return frame && middle ? { frame, middle } : null;
+  }
+
+  /** The size the cutting plane is drawn at: the one set by the user, or a default that spans the model. */
+  planeSize(m: Measurement): PlaneSize {
+    const side = this.root.model.boundingRadius * DEFAULT_PLANE_FACTOR;
+    return m.slice?.size ?? { width: side, height: side };
+  }
+
+  /** How far the plane's grab handle floats in front of it, and the farthest the plane can be moved either way. */
+  get knobDistance(): number {
+    return this.root.model.boundingRadius * KNOB_FACTOR;
+  }
+
+  get maxOffset(): number {
+    return this.root.model.boundingRadius * OFFSET_FACTOR;
+  }
+
+  get minPlaneSize(): number {
+    return this.root.model.boundingRadius * MIN_PLANE_FACTOR;
+  }
+
+  get maxPlaneSize(): number {
+    return this.root.model.boundingRadius * DEFAULT_PLANE_FACTOR * 2;
+  }
+
+  /** Drags part of a slice's plane: `point` is where the pointer is on the plane's axis (offset) or on the plane (sizes). */
+  movePlane(id: string, part: 'offset' | 'width' | 'height', point: Vec3) {
+    const m = this.items.find((item) => item.id === id);
+    const plane = m && this.slicePlane(m);
+    if (!m?.slice || !plane) return;
+    const { frame, middle } = plane;
+    const along = (axis: Vec3, from: Vec3) =>
+      (point[0] - from[0]) * axis[0] + (point[1] - from[1]) * axis[1] + (point[2] - from[2]) * axis[2];
+
+    if (part === 'offset') {
+      const offset = along(frame.normal, middle) - this.knobDistance;
+      this.setSlice(id, { offset: Math.max(-this.maxOffset, Math.min(this.maxOffset, offset)) });
+      return;
+    }
+    const size = this.planeSize(m);
+    const extent = Math.max(this.minPlaneSize, Math.min(this.maxPlaneSize, 2 * Math.abs(along(part === 'width' ? frame.u : frame.v, frame.center))));
+    this.setSlice(id, { size: { ...size, [part]: extent } });
+  }
+
+  /** Back to the plane A and B first made: no tilt, no offset, no size limit. */
+  resetPlane(id: string) {
+    this.setSlice(id, { tilt: 0, offset: 0, size: null });
   }
 
   /** Cuts again every slice that has no outline yet, e.g. ones loaded from a save, once the model is there. */
@@ -267,8 +363,10 @@ export class MeasurementStore {
   private withOutline(m: Measurement): Measurement {
     const scene = this.root.model.scene;
     if (!m.slice || !m.a || !m.b || !scene) return m;
-    const { viewDir, eye, tilt, flipped } = m.slice;
-    return { ...m, slice: { ...m.slice, result: sliceModel(scene, m.a, m.b, viewDir, eye, tilt, flipped) } };
+    const { viewDir, tilt, offset, size, start, end, flipped } = m.slice;
+    const result = sliceModel(scene, { a: m.a, b: m.b, viewDir, tilt, offset, size, start, end, flipped });
+    // The measured part's ends are kept where the cut put them: on the outline.
+    return { ...m, slice: { ...m.slice, start: result.start, end: result.end, result } };
   }
 
   private update(id: string, patch: Partial<Measurement>) {

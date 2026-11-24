@@ -110,13 +110,8 @@ export function useModelPointer() {
 
       if (workspace.isPlacingPoint) {
         const point = pick(event);
-        // A slice's cutting plane is taken from where the camera is, and looking, at this click.
-        if (point) {
-          workspace.placePoint(point, {
-            direction: camera.getWorldDirection(new Vector3()).toArray(),
-            position: camera.getWorldPosition(new Vector3()).toArray(),
-          });
-        }
+        // A slice's cutting plane is taken from the way the camera looks at this click.
+        if (point) workspace.placePoint(point, { direction: camera.getWorldDirection(new Vector3()).toArray() });
       } else if (selection.isActive) {
         const additive = event.ctrlKey || event.metaKey || event.shiftKey;
         const entity = pickSelectable(event, selection.filter);

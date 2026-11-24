@@ -6,10 +6,15 @@ export type ViewTool = 'rotate' | 'pan';
 
 export type UploadPhase = 'idle' | 'preparing' | 'uploading' | 'converting';
 
-/** What a point drag is moving: a calibration point or one end of a measurement. */
+/**
+ * What a drag is moving: a calibration point, one end of a measurement, one end of the measured part of a
+ * slice's outline, or part of a slice's cutting plane (its position, or one of its two sizes).
+ */
 export type DragTarget =
   | { kind: 'calibration'; end: PointEnd }
-  | { kind: 'measurement'; id: string; end: PointEnd };
+  | { kind: 'measurement'; id: string; end: PointEnd }
+  | { kind: 'cut'; id: string; end: 'start' | 'end' }
+  | { kind: 'plane'; id: string; part: 'offset' | 'width' | 'height' };
 
 export type HintTone = 'neutral' | 'active' | 'calibration' | 'success';
 

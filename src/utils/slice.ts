@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
-import type { SliceCut, SliceResult } from '@/types/measurement';
+import type { PlaneSize, SliceCut, SliceResult } from '@/types/measurement';
 import { polylineLength } from './entityMetrics';
 
 /** The cut outline is smoothed in rounds (each a shrink-free smoothing pair) until its length stops changing... */
@@ -17,8 +17,12 @@ const GAP_PIECES = 12;
  */
 const SMOOTH_PULL = 0.5;
 const SMOOTH_PUSH = -0.5;
-/** A and B must lie within this fraction of the model's size of the cut, or they are taken to be on different cuts. */
-const ON_CUT_TOLERANCE = 1e-3;
+/**
+ * The start and end of the measured part are snapped to the nearest cut outline. They may be as far from it as they
+ * are from the plane (the plane may just have moved), plus this fraction of the model's size; any farther and
+ * they are taken to be on different parts of the model.
+ */
+const SNAP_SLACK = 0.02;
 /** The outline is drawn and saved with at most this many points. Its length is measured before this. */
 const MAX_DRAWN_POINTS = 600;
 /** Points on the cut closer than this fraction of the model's size are the same point when joining pieces. */
@@ -101,6 +105,28 @@ export function planeNormal(a: Vec3, b: Vec3, viewDir: Vec3, tiltDegrees: number
     base[1] * Math.cos(angle) + turn[1] * Math.sin(angle),
     base[2] * Math.cos(angle) + turn[2] * Math.sin(angle),
   ];
+}
+
+/** The cutting plane's position and axes: `u` runs along the line A-B, `v` across it, both in the plane. */
+export interface PlaneFrame {
+  normal: Vec3;
+  center: Vec3;
+  u: Vec3;
+  v: Vec3;
+}
+
+/**
+ * The cutting plane for points A and B, the viewing direction, a tilt (degrees) and an offset along its normal.
+ * Its centre is the middle of A-B, moved by `offset`. Null if A-B points along the view.
+ */
+export function planeFrame(a: Vec3, b: Vec3, viewDir: Vec3, tilt: number, offset: number): PlaneFrame | null {
+  const normal = planeNormal(a, b, viewDir, tilt);
+  const u = unit(sub(b, a));
+  if (!normal || !u) return null;
+  const v = cross(normal, u);
+  const middle: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const center: Vec3 = [middle[0] + offset * normal[0], middle[1] + offset * normal[1], middle[2] + offset * normal[2]];
+  return { normal, center, u, v };
 }
 
 /**
@@ -262,6 +288,37 @@ function relax(points: Vec3[], closed: boolean, amount: number): Vec3[] {
   });
 }
 
+/** The parts of `outline` that lie inside the rectangle `size` around the plane's centre. */
+function clipOutline(outline: Outline, frame: PlaneFrame, size: PlaneSize): Outline[] {
+  const { points, closed } = outline;
+  const inside = points.map((p) => {
+    const d = sub(p, frame.center);
+    return Math.abs(dot(d, frame.u)) <= size.width / 2 && Math.abs(dot(d, frame.v)) <= size.height / 2;
+  });
+  if (inside.every(Boolean)) return [outline];
+  if (!inside.some(Boolean)) return [];
+
+  const n = points.length;
+  // Start where a run of inside points begins, so no run is split by where the list happens to start.
+  let first = 0;
+  if (closed) {
+    first = inside.findIndex((now, i) => now && !inside[(i + n - 1) % n]);
+  }
+  const runs: Vec3[][] = [];
+  let run: Vec3[] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (first + k) % n;
+    if (inside[i]) {
+      run.push(points[i]);
+    } else if (run.length > 0) {
+      runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 0) runs.push(run);
+  return runs.filter((r) => r.length >= 2).map((r) => ({ points: r, closed: false, bridged: outline.bridged }));
+}
+
 function outlineLength(outline: Outline): number {
   const { points, closed } = outline;
   let total = polylineLength(points);
@@ -386,92 +443,100 @@ export function sliceLength(cut: SliceCut): number | null {
   return cut.loop ? result.loopLength : result.arcLength;
 }
 
-const NOTHING: Omit<SliceResult, 'status' | 'normal'> = { arc: [], arcLength: 0, loop: [], loopLength: null, bridged: false };
+/** Everything that decides a cut: the plane (from A and B, the view, tilt, offset and size) and which part to measure. */
+export interface SliceInput {
+  a: Vec3;
+  b: Vec3;
+  viewDir: Vec3;
+  tilt: number;
+  offset: number;
+  size: PlaneSize | null;
+  start: Vec3;
+  end: Vec3;
+  flipped: boolean;
+}
+
+/** A result with nothing to measure; the start and end are kept so they are still there when the cut comes back. */
+function nothing(status: SliceResult['status'], normal: Vec3, input: SliceInput): SliceResult {
+  return {
+    status,
+    normal,
+    start: input.start,
+    end: input.end,
+    outline: [],
+    arc: [],
+    arcLength: 0,
+    loop: [],
+    loopLength: null,
+    bridged: false,
+  };
+}
 
 /**
- * Cuts the model with the plane through `a` and `b` that contains the viewing direction (`viewDir`), turned by
- * `tilt` degrees around the line A-B, and measures the outline of the cut: the arc from A to B and, where the
- * cut closes on itself, the whole loop. A closed outline has two arcs between A and B; the one facing `eye` (the
- * camera) is used, or the other with `flipped`.
+ * Cuts the model with the plane through `a` and `b` that contains the viewing direction, turned by `tilt` degrees
+ * around the line A-B and moved by `offset` along its normal, and measures the outline of the cut: the part from
+ * `start` to `end` and, where the cut closes on itself, the whole loop. A closed outline has two ways round from
+ * start to end: the shorter is used, or the longer with `flipped`. (Which one never depends on where the camera is,
+ * so orbiting the model cannot change what is measured.) With `size`, only the cut inside that rectangle in the
+ * plane counts.
  */
-export function sliceModel(
-  root: THREE.Object3D,
-  a: Vec3,
-  b: Vec3,
-  viewDir: Vec3,
-  eye: Vec3,
-  tilt: number,
-  flipped: boolean,
-): SliceResult {
-  const normal = planeNormal(a, b, viewDir, tilt);
-  if (!normal) return { status: 'degenerate', normal: [0, 1, 0], ...NOTHING };
+export function sliceModel(root: THREE.Object3D, input: SliceInput): SliceResult {
+  const frame = planeFrame(input.a, input.b, input.viewDir, input.tilt, input.offset);
+  if (!frame) return nothing('degenerate', [0, 1, 0], input);
+  const { normal } = frame;
   const model = worldModel(root);
-  if (!model) return { status: 'no-cut', normal, ...NOTHING };
+  if (!model) return nothing('no-cut', normal, input);
 
-  const offset = dot(normal, a);
-  const pieces = cutTriangles(model, normal, offset);
+  const pieces = cutTriangles(model, normal, dot(normal, frame.center));
   const joined = joinPieces(pieces, model.size);
-  if (joined.length === 0) return { status: 'no-cut', normal, ...NOTHING };
-  const outlines = bridgeGaps(joined, GAP_PIECES * typicalPiece(pieces, model.size));
+  if (joined.length === 0) return nothing('no-cut', normal, input);
+  const bridged = bridgeGaps(joined, GAP_PIECES * typicalPiece(pieces, model.size));
+  const outlines = input.size ? bridged.flatMap((o) => clipOutline(o, frame, input.size!)) : bridged;
+  if (outlines.length === 0) return nothing('no-cut', normal, input);
 
-  // The outline that A and B both lie on (they sit on the plane, so the cut passes through both). This is
-  // judged on the raw outlines: smoothing moves them by about the scan's noise.
-  const tolerance = model.size * ON_CUT_TOLERANCE;
+  // The outline that the start and end of the measured part are nearest to. This is judged on the raw outlines:
+  // smoothing moves them by about the scan's noise.
+  // With a size set, the rectangle itself may have cut the outline away from them, so they follow it wherever it is.
+  const allowed = (p: Vec3) =>
+    input.size ? model.size : Math.abs(dot(sub(p, frame.center), normal)) + model.size * SNAP_SLACK;
   let chosen: Outline | null = null;
   let bestError = Infinity;
   for (const candidate of outlines) {
-    const error = locate(candidate, a).distance + locate(candidate, b).distance;
-    if (locate(candidate, a).distance <= tolerance && locate(candidate, b).distance <= tolerance && error < bestError) {
+    const fromStart = locate(candidate, input.start).distance;
+    const fromEnd = locate(candidate, input.end).distance;
+    const error = fromStart + fromEnd;
+    if (fromStart <= allowed(input.start) && fromEnd <= allowed(input.end) && error < bestError) {
       chosen = candidate;
       bestError = error;
     }
   }
-  if (!chosen) return { status: 'not-same-cut', normal, ...NOTHING };
+  if (!chosen) return nothing('not-same-cut', normal, input);
 
   const outline = smoothOutline(chosen);
-  const from = locate(outline, a);
-  const to = locate(outline, b);
+  const from = locate(outline, input.start);
+  const to = locate(outline, input.end);
   let arc: Vec3[];
   let loop: Vec3[] = [];
   if (outline.closed) {
     const forward = walkOutline(outline, from, to);
     const backward = walkOutline(outline, to, from).reverse();
-    const middle = (path: Vec3[]) => pointAlong(path, 0.5);
-    const facing = (path: Vec3[]) => Math.hypot(...sub(middle(path), eye));
-    const preferForward = facing(forward) <= facing(backward);
-    arc = preferForward !== flipped ? forward : backward;
+    const forwardIsShorter = polylineLength(forward) <= polylineLength(backward);
+    arc = forwardIsShorter !== input.flipped ? forward : backward;
     loop = [...outline.points, outline.points[0]];
   } else {
     arc = from.at <= to.at ? walkOutline(outline, from, to) : walkOutline(outline, to, from).reverse();
   }
 
-  const loopLength = outline.closed ? polylineLength(loop) : null;
   return {
     status: outline.closed ? 'ok' : 'open',
     normal,
+    start: from.point,
+    end: to.point,
+    outline: thinOut(outline.closed ? loop : outline.points),
     arc: thinOut(arc),
     arcLength: polylineLength(arc),
     loop: thinOut(loop),
-    loopLength,
+    loopLength: outline.closed ? polylineLength(loop) : null,
     bridged: chosen.bridged === true,
   };
-}
-
-/** The point a fraction `f` (0..1) of the way along `path`, by length. */
-function pointAlong(path: Vec3[], f: number): Vec3 {
-  const total = polylineLength(path);
-  let remaining = total * f;
-  for (let i = 1; i < path.length; i++) {
-    const length = Math.hypot(...sub(path[i], path[i - 1]));
-    if (remaining <= length || i === path.length - 1) {
-      const t = length > 0 ? Math.min(1, remaining / length) : 0;
-      return [
-        path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t,
-        path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t,
-        path[i - 1][2] + (path[i][2] - path[i - 1][2]) * t,
-      ];
-    }
-    remaining -= length;
-  }
-  return path[0];
 }

@@ -81,7 +81,12 @@ export class WorkspaceStore {
         };
       }
       if (measurements.selected?.kind === 'slice') {
-        return { text: 'Drag A or B to move the cut · tilt the plane or flip the side in the list', tone: 'active' };
+        return {
+          text: measurements.isAdjustingPlane(measurements.selected.id)
+            ? 'Drag the handles on the plane to move or resize it'
+            : 'Drag S and E along the cut to choose the length',
+          tone: 'active',
+        };
       }
       return { text: 'Select a measurement, or add a new one', tone: 'neutral' };
     }

@@ -18,7 +18,12 @@ export interface SliceResult {
   status: SliceStatus;
   /** Unit normal of the cutting plane. */
   normal: Vec3;
-  /** The outline from A to B. */
+  /** Where the measured part begins and ends, snapped onto the outline. */
+  start: Vec3;
+  end: Vec3;
+  /** The whole outline the measured part is taken from (drawn faintly around it). */
+  outline: Vec3[];
+  /** The measured part of the outline: from start to end. */
   arc: Vec3[];
   arcLength: number;
   /** The whole closed outline (first point repeated at the end); empty when there is none. */
@@ -28,26 +33,41 @@ export interface SliceResult {
   bridged: boolean;
 }
 
-/** A slice measurement's settings: the plane through A and B that contains the viewing direction, and what to measure. */
+/** Size of the cutting rectangle in its own plane. Only the cut inside it counts. */
+export interface PlaneSize {
+  /** Along the line A-B. */
+  width: number;
+  /** Across it, in the plane. */
+  height: number;
+}
+
+/**
+ * A slice measurement's settings. A and B (the measurement's points) set the plane: it runs through them and
+ * contains the viewing direction. `start` and `end` then choose which part of the cut outline is measured.
+ */
 export interface SliceCut {
   /** Direction the camera looked in when the plane was set. */
   viewDir: Vec3;
-  /** Where the camera was then; of the two arcs between A and B, the one facing it is the default. */
-  eye: Vec3;
   /** Turn of the plane around the line A-B, in degrees. */
   tilt: number;
-  /** Take the other arc between A and B. */
+  /** How far the plane has been moved along its normal from where A and B put it, in scene units. */
+  offset: number;
+  /** The cutting rectangle's size; null means no limit (the whole model is cut). */
+  size: PlaneSize | null;
+  /** Where the measured part of the outline begins and ends. */
+  start: Vec3;
+  end: Vec3;
+  /** Take the longer way round a closed outline from start to end (the shorter is the default). */
   flipped: boolean;
-  /** Measure the whole loop instead of the arc. */
+  /** Measure the whole loop instead of the part between start and end. */
   loop: boolean;
   /** The latest cut; null until A and B are both placed. */
   result: SliceResult | null;
 }
 
-/** Where the camera is and which way it looks; a slice's cutting plane is taken from this when it is placed. */
+/** Which way the camera looks; a slice's cutting plane is taken from this when it is placed. */
 export interface ViewInfo {
   direction: Vec3;
-  position: Vec3;
 }
 
 export interface Measurement {

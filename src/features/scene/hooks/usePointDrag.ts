@@ -3,17 +3,38 @@ import { useThree } from '@react-three/fiber';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
+import { nearestOnLine, pointerRay, rayOnPlane } from '@/utils/planeDrag';
 import { pickModelPoint } from '@/utils/picking';
 
-/** Returns a pointer-down handler that drags `target` across the model surface. */
+/**
+ * Returns a pointer-down handler that drags `target`: points and the ends of a slice's measured part slide
+ * across the model surface; a slice's plane follows the pointer along its axis (position) or across itself (size).
+ */
 export function usePointDrag(target: DragTarget, position: Vec3) {
-  const { model, viewer } = useStores();
+  const { model, viewer, measurements } = useStores();
   const { camera, gl } = useThree();
   /** Ends this marker's drag; set while a drag is in progress. */
   const stopDrag = useRef<(() => void) | null>(null);
 
   // A marker can unmount mid-drag (e.g. its measurement is deleted); end its drag cleanly.
   useEffect(() => () => stopDrag.current?.(), []);
+
+  /** Where the pointer is for this drag, or null if it is nowhere useful (e.g. off the model). */
+  const resolve = (move: PointerEvent): Vec3 | null => {
+    if (target.kind === 'plane') {
+      const measurement = measurements.items.find((m) => m.id === target.id);
+      const plane = measurement && measurements.slicePlane(measurement);
+      if (!plane) return null;
+      const ray = pointerRay(move.clientX, move.clientY, camera, gl.domElement);
+      return target.part === 'offset'
+        ? nearestOnLine(ray, plane.middle, plane.frame.normal)
+        : rayOnPlane(ray, plane.frame.center, plane.frame.normal);
+    }
+    if (!model.scene) return null;
+    // The ends of a slice's measured part follow the surface freely; the store puts them on the cut outline.
+    const snap = target.kind !== 'cut' && viewer.snapToEdges;
+    return pickModelPoint(move.clientX, move.clientY, camera, gl.domElement, model.scene, snap);
+  };
 
   return (event: ReactPointerEvent) => {
     event.stopPropagation();
@@ -24,8 +45,8 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
     const applyPending = () => {
       const latest = pendingMove;
       pendingMove = null;
-      if (!latest || !model.scene) return;
-      const point = pickModelPoint(latest.clientX, latest.clientY, camera, gl.domElement, model.scene, viewer.snapToEdges);
+      if (!latest) return;
+      const point = resolve(latest);
       if (point) viewer.dragTo(point);
     };
     // Pointer events can outpace the screen; resolve only the latest position once per frame.
@@ -41,13 +62,14 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
       applyPending(); // keep the final position if the release beat the next frame
       stopDrag.current = null;
       viewer.endDrag();
-      gl.domElement.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
     };
 
     stopDrag.current = onEnd;
-    gl.domElement.addEventListener('pointermove', onMove);
+    // On the window, so the drag keeps following the pointer while it is over a handle (they are overlays).
+    window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onEnd);
     // A cancelled pointer (interrupted touch, browser gesture) never fires pointerup —
     // without this the drag stays active and the camera controls stay disabled.

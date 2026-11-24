@@ -45,7 +45,8 @@ export class ViewerStore {
   }
 
   isDraggingMeasurement(id: string): boolean {
-    return this.drag?.target.kind === 'measurement' && this.drag.target.id === id;
+    const target = this.drag?.target;
+    return !!target && target.kind !== 'calibration' && target.id === id;
   }
 
   setViewTool(tool: ViewTool) {
@@ -88,10 +89,9 @@ export class ViewerStore {
   }
 
   private movePoint(target: DragTarget, point: Vec3) {
-    if (target.kind === 'calibration') {
-      this.root.calibration.moveDraftPoint(target.end, point);
-    } else {
-      this.root.measurements.movePoint(target.id, target.end, point);
-    }
+    if (target.kind === 'calibration') this.root.calibration.moveDraftPoint(target.end, point);
+    else if (target.kind === 'cut') this.root.measurements.moveCutEnd(target.id, target.end, point);
+    else if (target.kind === 'plane') this.root.measurements.movePlane(target.id, target.part, point);
+    else this.root.measurements.movePoint(target.id, target.end, point);
   }
 }
