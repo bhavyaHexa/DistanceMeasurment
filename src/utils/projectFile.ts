@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/types/geometry';
-import type { MeasureMode, Unit } from '@/types/measurement';
+import type { MeasureMode, SliceCut, SliceResult, SliceStatus, Unit } from '@/types/measurement';
 import {
   SAVE_VERSION,
   type ProjectFile,
@@ -34,9 +34,50 @@ function parseCalibration(raw: unknown): SavedCalibration {
   };
 }
 
+const SLICE_STATUSES: readonly SliceStatus[] = ['ok', 'open', 'degenerate', 'no-cut', 'not-same-cut'];
+
+const asVec3List = (value: unknown): Vec3[] | null =>
+  Array.isArray(value) && value.every(isVec3) ? (value as Vec3[]) : null;
+
+function parseSliceResult(raw: unknown): SliceResult | null {
+  if (!isObject(raw)) return null;
+  const normal = asVec3(raw.normal);
+  const arc = asVec3List(raw.arc);
+  const loop = asVec3List(raw.loop);
+  if (!normal || !arc || !loop || !SLICE_STATUSES.includes(raw.status as SliceStatus)) return null;
+  return {
+    status: raw.status as SliceStatus,
+    normal,
+    arc,
+    arcLength: typeof raw.arcLength === 'number' ? raw.arcLength : 0,
+    loop,
+    loopLength: typeof raw.loopLength === 'number' ? raw.loopLength : null,
+    bridged: raw.bridged === true,
+  };
+}
+
+/** A saved slice's settings, or null if they are unusable (the measurement then opens as a plain line). */
+function parseSlice(raw: unknown): SliceCut | null {
+  if (!isObject(raw)) return null;
+  const viewDir = asVec3(raw.viewDir);
+  const eye = asVec3(raw.eye);
+  if (!viewDir || !eye) return null;
+  return {
+    viewDir,
+    eye,
+    tilt: typeof raw.tilt === 'number' ? raw.tilt : 0,
+    flipped: raw.flipped === true,
+    loop: raw.loop === true,
+    // Without a usable outline the slice is cut again once the model has loaded.
+    result: parseSliceResult(raw.result),
+  };
+}
+
 function parseMeasurement(raw: unknown): SavedMeasurement | null {
   if (!isObject(raw)) return null;
+  const slice = raw.kind === 'slice' ? parseSlice(raw.slice) : null;
   return {
+    ...(slice ? { kind: 'slice' as const, slice } : {}),
     id: typeof raw.id === 'string' ? raw.id : makeId(),
     name: typeof raw.name === 'string' ? raw.name : 'Measurement',
     colorIndex: typeof raw.colorIndex === 'number' ? raw.colorIndex : 0,

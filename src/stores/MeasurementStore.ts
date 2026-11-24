@@ -1,11 +1,12 @@
 import { makeAutoObservable, observableShallow } from 'mobx';
 import type { PointEnd, Vec3 } from '@/types/geometry';
-import type { MeasureMode, Measurement } from '@/types/measurement';
+import type { MeasureMode, Measurement, MeasurementKind, SliceCut, ViewInfo } from '@/types/measurement';
 import type { SavedMeasurement } from '@/types/projectFile';
 import { buildMeasurementsCsv } from '@/utils/csv';
-import { segmentLength } from '@/utils/geometry';
+import { distance, segmentLength } from '@/utils/geometry';
 import { makeId } from '@/utils/ids';
 import { MEASURE_COLORS } from '@/utils/measureColors';
+import { sliceLength, sliceModel } from '@/utils/slice';
 import { formatLength, sceneToUnit } from '@/utils/units';
 import type { RootStore } from './RootStore';
 
@@ -40,16 +41,37 @@ export class MeasurementStore {
     return this.placingId !== null;
   }
 
+  get selected(): Measurement | null {
+    return this.items.find((m) => m.id === this.selectedId) ?? null;
+  }
+
   isSelected(id: string): boolean {
     return this.selectedId === id;
   }
 
-  /** Length of `m` in the display unit, for the given mode (defaults to the row's chosen mode). */
+  /**
+   * Length of `m` in the display unit. For a line that is the given mode (defaulting to the row's chosen
+   * mode); a slice reports the length of its cut outline, per its Arc/Loop setting.
+   */
   formatValue(m: Measurement, mode: MeasureMode = m.selectedAxis): string {
     const scale = this.root.calibration.metersPerSceneUnit;
     if (!m.a || !m.b || scale === null) return '—';
-    const unit = this.root.workspace.displayUnit;
-    return formatLength(sceneToUnit(segmentLength(m.a, m.b, mode), scale, unit), unit);
+    const sceneLength = m.slice ? sliceLength(m.slice) : segmentLength(m.a, m.b, mode);
+    return sceneLength === null ? '—' : this.formatScene(sceneLength);
+  }
+
+  /** A slice's arc length or loop perimeter in the display unit, or '—' if it has none. */
+  formatSliceLength(m: Measurement, which: 'arc' | 'loop'): string {
+    const result = m.slice?.result;
+    if (!result || this.root.calibration.metersPerSceneUnit === null) return '—';
+    const measured = result.status === 'ok' || result.status === 'open';
+    const length = which === 'arc' ? (measured ? result.arcLength : null) : result.loopLength;
+    return length === null ? '—' : this.formatScene(length);
+  }
+
+  /** Straight-line distance between a measurement's two points, in the display unit. */
+  formatStraight(m: Measurement): string {
+    return m.a && m.b && this.root.calibration.metersPerSceneUnit !== null ? this.formatScene(distance(m.a, m.b)) : '—';
   }
 
   get csv(): string {
@@ -64,21 +86,12 @@ export class MeasurementStore {
 
   /** Adds a measurement and waits for its two points to be clicked. */
   startNew() {
-    this.cancelPlacing();
-    const measurement: Measurement = {
-      id: makeId(),
-      name: `Measurement ${this.items.length + 1}`,
-      a: null,
-      b: null,
-      colorIndex: this.nextColorIndex,
-      visible: true,
-      selectedAxis: DEFAULT_MODE,
-      createdAt: Date.now(),
-    };
-    this.nextColorIndex = (this.nextColorIndex + 1) % MEASURE_COLORS.length;
-    this.items.push(measurement);
-    this.placingId = measurement.id;
-    this.selectedId = null;
+    this.begin('line');
+  }
+
+  /** Adds a slice: click two points, and the plane through them along the view cuts the model there. */
+  startNewSlice() {
+    this.begin('slice');
   }
 
   /** Stops placing; a measurement that never got both points is discarded. */
@@ -88,14 +101,19 @@ export class MeasurementStore {
     if (placing && !placing.b) this.items = this.items.filter((m) => m.id !== placing.id);
   }
 
-  placePoint(point: Vec3) {
+  /** `view` is where the camera was at the click; a slice's cutting plane is taken from it. */
+  placePoint(point: Vec3, view?: ViewInfo) {
     const placing = this.placing;
     if (!placing) return;
     if (!placing.a) {
       this.update(placing.id, { a: point });
       return;
     }
-    this.update(placing.id, { b: point });
+    const slice: SliceCut | null =
+      placing.kind === 'slice' && view
+        ? { viewDir: view.direction, eye: view.position, tilt: 0, flipped: false, loop: false, result: null }
+        : null;
+    this.update(placing.id, slice ? { b: point, slice } : { b: point });
     this.placingId = null;
     this.selectedId = placing.id;
     this.root.history.push(() => this.removeWithoutHistory(placing.id));
@@ -135,6 +153,17 @@ export class MeasurementStore {
 
   setMode(id: string, mode: MeasureMode) {
     this.update(id, { selectedAxis: mode });
+  }
+
+  /** Changes a slice's settings (tilt, which arc, arc or loop) and cuts the model again. */
+  setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'flipped' | 'loop'>>) {
+    const slice = this.items.find((m) => m.id === id)?.slice;
+    if (slice) this.update(id, { slice: { ...slice, ...patch } });
+  }
+
+  /** Cuts again every slice that has no outline yet, e.g. ones loaded from a save, once the model is there. */
+  recomputeSlices() {
+    this.items = this.items.map((m) => (m.slice && m.a && m.b && !m.slice.result ? this.withOutline(m) : m));
   }
 
   toggleVisible(id: string) {
@@ -178,7 +207,7 @@ export class MeasurementStore {
     return {
       measurements: this.items
         .filter((m) => m.a && m.b)
-        .map(({ id, name, colorIndex, visible, a, b, selectedAxis, createdAt }) => ({
+        .map(({ id, name, kind, slice, colorIndex, visible, a, b, selectedAxis, createdAt }) => ({
           id,
           name,
           colorIndex,
@@ -187,6 +216,7 @@ export class MeasurementStore {
           b,
           selectedAxis,
           createdAt,
+          ...(kind === 'slice' ? { kind, slice } : {}),
         })),
       nextColorIndex: this.nextColorIndex,
     };
@@ -196,6 +226,8 @@ export class MeasurementStore {
     this.reset();
     this.items = saved.map((m) => ({
       ...m,
+      kind: m.kind ?? 'line',
+      slice: m.slice ?? null,
       // Saves made before the mode was stored reported the straight-line length.
       selectedAxis: m.selectedAxis ?? 'euclidean',
       createdAt: m.createdAt ?? Date.now(),
@@ -203,9 +235,49 @@ export class MeasurementStore {
     this.nextColorIndex = nextColorIndex;
   }
 
+  private begin(kind: MeasurementKind) {
+    this.cancelPlacing();
+    const measurement: Measurement = {
+      id: makeId(),
+      name:
+        kind === 'slice'
+          ? `Slice ${this.items.filter((m) => m.kind === 'slice').length + 1}`
+          : `Measurement ${this.items.length + 1}`,
+      kind,
+      slice: null,
+      a: null,
+      b: null,
+      colorIndex: this.nextColorIndex,
+      visible: true,
+      selectedAxis: DEFAULT_MODE,
+      createdAt: Date.now(),
+    };
+    this.nextColorIndex = (this.nextColorIndex + 1) % MEASURE_COLORS.length;
+    this.items.push(measurement);
+    this.placingId = measurement.id;
+    this.selectedId = null;
+  }
+
+  private formatScene(sceneLength: number): string {
+    const unit = this.root.workspace.displayUnit;
+    return formatLength(sceneToUnit(sceneLength, this.root.calibration.metersPerSceneUnit!, unit), unit);
+  }
+
+  /** `m` with its slice cut again from its current points and settings. */
+  private withOutline(m: Measurement): Measurement {
+    const scene = this.root.model.scene;
+    if (!m.slice || !m.a || !m.b || !scene) return m;
+    const { viewDir, eye, tilt, flipped } = m.slice;
+    return { ...m, slice: { ...m.slice, result: sliceModel(scene, m.a, m.b, viewDir, eye, tilt, flipped) } };
+  }
+
   private update(id: string, patch: Partial<Measurement>) {
     const index = this.items.findIndex((m) => m.id === id);
-    if (index >= 0) this.items[index] = { ...this.items[index], ...patch };
+    if (index < 0) return;
+    let next: Measurement = { ...this.items[index], ...patch };
+    // A slice's outline follows its points and settings.
+    if (next.slice && next.a && next.b && ('a' in patch || 'b' in patch || 'slice' in patch)) next = this.withOutline(next);
+    this.items[index] = next;
   }
 
   private removeWithoutHistory(id: string) {

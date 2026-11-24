@@ -1,5 +1,6 @@
 import type { Measurement, Unit } from '@/types/measurement';
 import { axisDelta, distance } from './geometry';
+import { sliceLength } from './slice';
 import { sceneToUnit } from './units';
 
 interface MeasurementsCsvInput {
@@ -9,7 +10,7 @@ interface MeasurementsCsvInput {
   calibration: { length: number; unit: Unit } | null;
 }
 
-const HEADER = 'name,value,unit,dx,dy,dz,ax,ay,az,bx,by,bz';
+const HEADER = 'name,value,unit,dx,dy,dz,ax,ay,az,bx,by,bz,type';
 
 function quote(text: string): string {
   return `"${text.replace(/"/g, '""')}"`;
@@ -33,7 +34,10 @@ export function buildMeasurementsCsv({
 
   for (const m of measurements) {
     if (!m.visible || !m.a || !m.b) continue;
-    const value = metersPerSceneUnit === null ? '' : toUnit(distance(m.a, m.b));
+    // A slice's value is the length of its cut outline; dx, dy, dz stay the straight A-B offsets.
+    const length = m.slice ? sliceLength(m.slice) : distance(m.a, m.b);
+    const value = metersPerSceneUnit === null || length === null ? '' : toUnit(length);
+    const type = m.slice ? (m.slice.loop ? 'slice loop' : 'slice arc') : 'line';
     lines.push(
       [
         quote(m.name),
@@ -44,6 +48,7 @@ export function buildMeasurementsCsv({
         toUnit(axisDelta(m.a, m.b, 'z')),
         ...m.a,
         ...m.b,
+        quote(type),
       ].join(','),
     );
   }

@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { Download, Plus, Ruler } from 'lucide-react';
+import { Download, Plus, Ruler, Slice } from 'lucide-react';
 import { PanelHeader } from '@/components/PanelHeader';
 import { Button } from '@/components/ui/Button';
 import { useStores } from '@/hooks/useStores';
@@ -35,16 +35,21 @@ export const MeasurementPanel = observer(function MeasurementPanel() {
           </>
         }
         action={
-          <Button size="sm" icon={Plus} onClick={measurements.startNew}>
-            New
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="secondary" icon={Slice} onClick={measurements.startNewSlice}>
+              Slice
+            </Button>
+            <Button size="sm" icon={Plus} onClick={measurements.startNew}>
+              New
+            </Button>
+          </div>
         }
       />
 
       {measurements.items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-10 text-center">
           <p className="text-sm font-medium">No measurements yet</p>
-          <p className="text-sm text-gray-600">Click New, then click two points on the model.</p>
+          <p className="text-sm text-gray-600">Click New, then click two points on the model. Use Slice to measure along a curved surface.</p>
         </div>
       ) : (
         <ul className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">

@@ -7,6 +7,7 @@ import { measureColor } from '@/utils/measureColors';
 import { AxisGuides } from './AxisGuides';
 import { DraggablePointMarker } from './DraggablePointMarker';
 import { PointMarker } from './PointMarker';
+import { SliceObject } from './SliceObject';
 import { SegmentLine } from './SegmentLine';
 import { ValueLabel } from './ValueLabel';
 
@@ -15,6 +16,7 @@ const AXES: readonly Axis[] = ['x', 'y', 'z'];
 /** One measurement in 3D: its line and label; draggable ends and axis guides when selected. */
 export const MeasurementObject = observer(function MeasurementObject({ measurement: m }: { measurement: Measurement }) {
   const { measurements, viewer } = useStores();
+  if (m.kind === 'slice') return <SliceObject measurement={m} />;
   if (!m.visible || !m.a) return null;
 
   const color = measureColor(m.colorIndex);

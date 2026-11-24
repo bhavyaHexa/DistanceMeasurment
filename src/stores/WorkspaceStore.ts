@@ -1,6 +1,6 @@
 import { makeAutoObservable } from 'mobx';
 import type { Vec3 } from '@/types/geometry';
-import type { Unit } from '@/types/measurement';
+import type { Unit, ViewInfo } from '@/types/measurement';
 import type { Hint, Step } from '@/types/workspace';
 import { calibrationMode } from '@/utils/calibrationModes';
 import type { RootStore } from './RootStore';
@@ -62,8 +62,27 @@ export class WorkspaceStore {
 
     if (this.step === 'measure') {
       const placing = measurements.placing;
-      if (placing?.a) return { text: 'Click to place the end point', tone: 'active' };
-      if (placing) return { text: 'Click the model to place the start point', tone: 'active' };
+      if (placing?.a) {
+        return {
+          text:
+            placing.kind === 'slice'
+              ? 'Click the end point · the cut plane runs through both points along your current view'
+              : 'Click to place the end point',
+          tone: 'active',
+        };
+      }
+      if (placing) {
+        return {
+          text:
+            placing.kind === 'slice'
+              ? 'Look straight across the part you want to cut, then click the start point'
+              : 'Click the model to place the start point',
+          tone: 'active',
+        };
+      }
+      if (measurements.selected?.kind === 'slice') {
+        return { text: 'Drag A or B to move the cut · tilt the plane or flip the side in the list', tone: 'active' };
+      }
       return { text: 'Select a measurement, or add a new one', tone: 'neutral' };
     }
     return null;
@@ -91,9 +110,9 @@ export class WorkspaceStore {
     this.mode = 'measure';
   }
 
-  placePoint(point: Vec3) {
+  placePoint(point: Vec3, view?: ViewInfo) {
     if (this.step === 'calibrate') this.root.calibration.placePoint(point);
-    else if (this.step === 'measure') this.root.measurements.placePoint(point);
+    else if (this.step === 'measure') this.root.measurements.placePoint(point, view);
   }
 
   /** Esc: stop whatever point placement is in progress. */

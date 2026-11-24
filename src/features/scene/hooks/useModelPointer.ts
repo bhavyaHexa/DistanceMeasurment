@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
+import { Vector3 } from 'three';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { SelectionFilter, SelectionMenuState } from '@/types/selection';
@@ -109,7 +110,13 @@ export function useModelPointer() {
 
       if (workspace.isPlacingPoint) {
         const point = pick(event);
-        if (point) workspace.placePoint(point);
+        // A slice's cutting plane is taken from where the camera is, and looking, at this click.
+        if (point) {
+          workspace.placePoint(point, {
+            direction: camera.getWorldDirection(new Vector3()).toArray(),
+            position: camera.getWorldPosition(new Vector3()).toArray(),
+          });
+        }
       } else if (selection.isActive) {
         const additive = event.ctrlKey || event.metaKey || event.shiftKey;
         const entity = pickSelectable(event, selection.filter);

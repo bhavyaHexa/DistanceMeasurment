@@ -8,6 +8,7 @@ import type { Measurement } from '@/types/measurement';
 import { cn } from '@/utils/cn';
 import { measureColor } from '@/utils/measureColors';
 import { AxisSwitch } from './AxisSwitch';
+import { SliceControls } from './SliceControls';
 
 export const MeasurementRow = observer(function MeasurementRow({ measurement: m }: { measurement: Measurement }) {
   const { measurements } = useStores();
@@ -81,7 +82,7 @@ export const MeasurementRow = observer(function MeasurementRow({ measurement: m 
           ]}
         />
       </div>
-      {isSelected && <AxisSwitch measurement={m} />}
+      {isSelected && (m.kind === 'slice' ? <SliceControls measurement={m} /> : <AxisSwitch measurement={m} />)}
     </li>
   );
 });

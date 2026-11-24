@@ -1,5 +1,5 @@
 import type { Vec3 } from './geometry';
-import type { MeasureMode, Unit } from './measurement';
+import type { MeasureMode, MeasurementKind, SliceCut, Unit } from './measurement';
 
 /**
  * Shape of the metadata JSON saved with a run. Older saves may lack optional fields;
@@ -23,6 +23,9 @@ export interface SavedMeasurement {
   b: Vec3 | null;
   selectedAxis?: MeasureMode;
   createdAt?: number;
+  /** Absent in saves made before slices existed, which only had straight lines. */
+  kind?: MeasurementKind;
+  slice?: SliceCut | null;
 }
 
 /**

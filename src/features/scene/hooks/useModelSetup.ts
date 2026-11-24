@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useProgress } from '@react-three/drei';
 import type * as THREE from 'three';
 import { useStores } from '@/hooks/useStores';
+import { warmSliceCache } from '@/utils/slice';
 import { warmSnapCache } from '@/utils/snap';
 import { disposeObject3D, legacyPointRemap, makeMatte, placeOnGround } from '@/utils/three';
 
@@ -32,8 +33,13 @@ export function useModelSetup(scene: THREE.Object3D) {
     makeMatte(scene);
     model.setLoaded(scene, placeOnGround(scene));
     viewer.requestFit();
-    // Do the one-off snap preprocessing while idle, not on the user's first hover.
-    const warm = window.setTimeout(() => warmSnapCache(scene), 300);
+    // Do the one-off snap and slice preprocessing while idle, not on the user's first hover or cut.
+    const warm = window.setTimeout(() => {
+      warmSnapCache(scene);
+      warmSliceCache(scene);
+      // Slices from a saved project have no outline until the model is here to cut.
+      measurements.recomputeSlices();
+    }, 300);
     return () => {
       window.clearTimeout(warm);
       disposeObject3D(scene);
