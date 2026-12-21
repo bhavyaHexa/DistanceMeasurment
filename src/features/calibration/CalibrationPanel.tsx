@@ -27,11 +27,9 @@ export const CalibrationPanel = observer(function CalibrationPanel() {
       <ol className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
         <CalibrationPointRow end="a" />
         <CalibrationPointRow end="b" />
-        {calibration.nextPoint === null && (
-          <li className="pt-2">
-            <CalibrationModeSwitch />
-          </li>
-        )}
+        <li className="pt-2">
+          <CalibrationModeSwitch />
+        </li>
         <li className="pt-2">
           <TextField
             label={`Real ${modeName} distance A → B`}
