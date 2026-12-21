@@ -365,7 +365,7 @@ export class MeasurementStore {
       id: makeId(),
       name:
         kind === 'slice'
-          ? `Slice ${this.items.filter((m) => m.kind === 'slice').length + 1}`
+          ? `Curve ${this.items.filter((m) => m.kind === 'slice').length + 1}`
           : `Measurement ${this.items.length + 1}`,
       kind,
       slice: null,
