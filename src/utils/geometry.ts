@@ -19,7 +19,7 @@ export function segmentLength(a: Vec3, b: Vec3, mode: MeasureMode): number {
 
 /**
  * Splits a→b into one leg per axis, walked Y then X then Z:
- * a → (a.x, b.y, a.z) → (b.x, b.y, a.z) → b.
+ * a → (a.x, b.y, a.z) → (b.x, b.y, a.z) → b. The legs and the direct a→b line form a right triangle.
  */
 export function axisLegs(a: Vec3, b: Vec3): Record<Axis, [Vec3, Vec3]> {
   const afterY: Vec3 = [a[0], b[1], a[2]];
@@ -28,14 +28,12 @@ export function axisLegs(a: Vec3, b: Vec3): Record<Axis, [Vec3, Vec3]> {
 }
 
 /**
- * The segment that `mode` measures: a→b for straight-line, otherwise a straight run from `a`
- * along the axis to where that axis coordinate matches `b`.
+ * The segment that `mode` measures: a→b for straight-line, otherwise that axis's leg of the axis path
+ * (the same leg the dashed guide uses).
  */
 export function measuredSegment(a: Vec3, b: Vec3, mode: MeasureMode): [Vec3, Vec3] {
   if (mode === 'euclidean') return [a, b];
-  const end: Vec3 = [a[0], a[1], a[2]];
-  end[AXIS_INDEX[mode]] = b[AXIS_INDEX[mode]];
-  return [a, end];
+  return axisLegs(a, b)[mode];
 }
 
 export function midpoint(a: Vec3, b: Vec3): Vec3 {
