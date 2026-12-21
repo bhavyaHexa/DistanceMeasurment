@@ -46,7 +46,7 @@ export const VideoPreview = observer(function VideoPreview() {
         onFocus={playPreview}
         onBlur={stopPreview}
         aria-label="Play original video"
-        className="group absolute top-4 right-4 w-40 cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-blue-600 sm:w-48"
+        className="group absolute top-4 right-4 w-52 cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-blue-600 sm:w-64"
       >
         <div className="relative aspect-video bg-gray-900">
           {videoStatus === 'stored' && videoUrl ? (

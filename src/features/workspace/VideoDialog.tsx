@@ -79,7 +79,7 @@ export const VideoDialog = observer(function VideoDialog({ open, onClose }: Vide
         onClose();
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="m-auto w-[calc(100%-2rem)] max-w-5xl bg-transparent p-0 text-white backdrop:bg-gray-950/85"
+      className="m-auto w-[calc(100%-2rem)] max-w-5xl bg-transparent p-0 text-white backdrop:bg-gray-950/30"
     >
       <div className="flex items-center justify-between gap-4 pb-3">
         <h2 id={titleId} className="truncate text-sm font-semibold">
