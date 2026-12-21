@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from './useStores';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -8,7 +9,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * Workspace shortcuts: Esc cancels placement, Ctrl/⌘+Z undoes, Delete removes the selected
- * measurement, R / P switch rotate / pan, F fits the model in view, V / E / X pick the point / edge / face
+ * measurement, R / P switch rotate / pan, F fits the model in view, T toggles the texture, V / E / X pick the point / edge / face
  * selection filter.
  */
 export function useKeyboardShortcuts() {
@@ -46,17 +47,21 @@ export function useKeyboardShortcuts() {
         case 'F':
           viewer.requestFit();
           break;
+        case 't':
+        case 'T':
+          viewer.toggleTexture();
+          break;
         case 'v':
         case 'V':
-          if (workspace.step === 'measure') selection.setFilter('point');
+          if (SELECTION_ENABLED && workspace.step === 'measure') selection.setFilter('point');
           break;
         case 'e':
         case 'E':
-          if (workspace.step === 'measure') selection.setFilter('edge');
+          if (SELECTION_ENABLED && workspace.step === 'measure') selection.setFilter('edge');
           break;
         case 'x':
         case 'X':
-          if (workspace.step === 'measure') selection.setFilter('face');
+          if (SELECTION_ENABLED && workspace.step === 'measure') selection.setFilter('face');
           break;
       }
     };

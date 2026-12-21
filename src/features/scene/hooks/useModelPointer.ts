@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
+import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { SelectionFilter, SelectionMenuState } from '@/types/selection';
@@ -77,7 +78,7 @@ export function useModelPointer() {
     const onDown = (event: PointerEvent) => {
       const down = { x: event.clientX, y: event.clientY, time: Date.now(), pointerId: event.pointerId };
       if (event.button === 2) {
-        rightPress = workspace.step === 'measure' ? down : null;
+        rightPress = SELECTION_ENABLED && workspace.step === 'measure' ? down : null;
         return;
       }
       if (event.button !== 0 || !(workspace.isPlacingPoint || selection.isActive)) return;

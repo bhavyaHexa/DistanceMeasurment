@@ -4,7 +4,7 @@ import type * as THREE from 'three';
 import { useStores } from '@/hooks/useStores';
 import { warmSliceCache } from '@/utils/slice';
 import { warmSnapCache } from '@/utils/snap';
-import { disposeObject3D, legacyPointRemap, makeMatte, placeOnGround } from '@/utils/three';
+import { disposeObject3D, legacyPointRemap, makeMatte, placeOnGround, setTextured } from '@/utils/three';
 
 /**
  * Photogrammetry exports are Z-up, so without this the model stands on the X-Y plane instead of
@@ -13,7 +13,7 @@ import { disposeObject3D, legacyPointRemap, makeMatte, placeOnGround } from '@/u
 const X_Z_Plane = -Math.PI / 2;
 
 /** Reports download progress, sits the model on the grid centred at the origin, and frames it. */
-export function useModelSetup(scene: THREE.Object3D) {
+export function useModelSetup(scene: THREE.Object3D, showTexture: boolean) {
   const { model, viewer, project, measurements, calibration } = useStores();
   const { progress } = useProgress();
 
@@ -42,7 +42,11 @@ export function useModelSetup(scene: THREE.Object3D) {
     }, 300);
     return () => {
       window.clearTimeout(warm);
+      // Put the real materials back first so their textures are the ones disposed, not the shared grey.
+      setTextured(scene, true);
       disposeObject3D(scene);
     };
   }, [scene, model, viewer, project, measurements, calibration]);
+
+  useEffect(() => setTextured(scene, showTexture), [scene, showTexture]);
 }

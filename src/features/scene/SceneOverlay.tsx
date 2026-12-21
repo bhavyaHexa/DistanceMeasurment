@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from '@/hooks/useStores';
 import { CalibrationGuides } from './objects/CalibrationGuides';
 import { MeasurementObject } from './objects/MeasurementObject';
@@ -14,7 +15,7 @@ export const SceneOverlay = observer(function SceneOverlay() {
       {workspace.step === 'calibrate' && <CalibrationGuides />}
       {workspace.step === 'measure' &&
         measurements.items.map((m) => <MeasurementObject key={m.id} measurement={m} />)}
-      {workspace.step === 'measure' && <SelectionHighlights />}
+      {SELECTION_ENABLED && workspace.step === 'measure' && <SelectionHighlights />}
       {viewer.snapPreview && <SnapIndicator position={viewer.snapPreview} />}
     </group>
   );

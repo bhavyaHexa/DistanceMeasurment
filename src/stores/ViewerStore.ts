@@ -13,6 +13,8 @@ interface ActiveDrag {
 export class ViewerStore {
   viewTool: ViewTool = 'rotate';
   snapToEdges = true;
+  /** False shows the model in plain grey, like a CAD model, instead of its photo texture. */
+  showTexture = true;
   /** Incremented to ask the camera to frame the model. */
   fitRequest = 0;
   /** Where the next click would land, shown as a snap ring while placing points. */
@@ -34,9 +36,9 @@ export class ViewerStore {
     return this.drag !== null;
   }
 
-  get cursor(): 'grabbing' | 'crosshair' | 'default' {
-    if (this.isDragging) return 'grabbing';
-    return this.root.workspace.isPlacingPoint ? 'crosshair' : 'default';
+  /** The normal pointer, also while placing points (the snap dot shows where a click lands). */
+  get cursor(): 'grabbing' | 'default' {
+    return this.isDragging ? 'grabbing' : 'default';
   }
 
   /** The snap ring is shown only while a click would place a point. */
@@ -51,6 +53,10 @@ export class ViewerStore {
 
   setViewTool(tool: ViewTool) {
     this.viewTool = tool;
+  }
+
+  toggleTexture() {
+    this.showTexture = !this.showTexture;
   }
 
   requestFit() {
@@ -83,6 +89,7 @@ export class ViewerStore {
   reset() {
     this.viewTool = 'rotate';
     this.snapToEdges = true;
+    this.showTexture = true;
     this.hoverPoint = null;
     this.drag = null;
     this.root.selection.reset();

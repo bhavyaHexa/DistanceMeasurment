@@ -1,5 +1,6 @@
 import { makeAutoObservable, observableRef } from 'mobx';
 import type { SceneEntity, SelectionFilter, SelectionMenuState } from '@/types/selection';
+import { SELECTION_ENABLED } from '@/config/features';
 import { entityKey } from '@/utils/entityMetrics';
 import type { RootStore } from './RootStore';
 
@@ -28,7 +29,7 @@ export class SelectionStore {
   /** Hover and click-to-select run only while measuring and not busy placing or dragging a point. */
   get isActive(): boolean {
     const { workspace, measurements, viewer } = this.root;
-    return workspace.step === 'measure' && !measurements.isPlacing && !viewer.isDragging;
+    return SELECTION_ENABLED && workspace.step === 'measure' && !measurements.isPlacing && !viewer.isDragging;
   }
 
   /** The hovered entity, unless it is already selected (the selected highlight wins). */

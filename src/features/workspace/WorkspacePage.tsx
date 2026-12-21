@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { Link } from 'react-router';
 import { buttonClasses } from '@/components/ui/buttonStyles';
+import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from '@/hooks/useStores';
 import { PROJECTS_PATH } from '@/app/routes';
 import { CalibrationPanel } from '@/features/calibration/CalibrationPanel';
@@ -41,7 +42,7 @@ export const WorkspacePage = observer(function WorkspacePage() {
             <>
               <ViewportControls />
               <VideoPreview />
-              <SelectionMenu />
+              {SELECTION_ENABLED && <SelectionMenu />}
             </>
           )}
         </main>
