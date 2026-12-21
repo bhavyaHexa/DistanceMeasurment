@@ -18,9 +18,14 @@ export interface SliceResult {
   status: SliceStatus;
   /** Unit normal of the cutting plane. */
   normal: Vec3;
-  /** Where the measured part begins and ends, snapped onto the outline. */
+  /** Where the measured part begins and ends, snapped onto the outline (and cut off where the plane's size ends it). */
   start: Vec3;
   end: Vec3;
+  /** Where S and E sit on the whole cut, before the plane's size cuts them off. These are what the slice remembers. */
+  anchorStart: Vec3;
+  anchorEnd: Vec3;
+  /** Which way round a closed outline S to E runs (counter-clockwise about `normal`); null while undecided. */
+  ccw: boolean | null;
   /** The whole outline the measured part is taken from (drawn faintly around it). */
   outline: Vec3[];
   /** The measured part of the outline: from start to end. */
@@ -54,10 +59,16 @@ export interface SliceCut {
   offset: number;
   /** The cutting rectangle's size; null means no limit (the whole model is cut). */
   size: PlaneSize | null;
-  /** Where the measured part of the outline begins and ends. */
+  /** Where S and E sit on the whole cut. They follow the cut when the plane moves, and are not changed by its size. */
   start: Vec3;
   end: Vec3;
-  /** Take the longer way round a closed outline from start to end (the shorter is the default). */
+  /**
+   * Which way round a closed outline S to E runs, counter-clockwise about the plane's normal. Fixed when the slice is
+   * first cut (the shorter way) and changed only by "Flip side", so dragging S or E can never switch sides.
+   * Null until the first cut.
+   */
+  ccw: boolean | null;
+  /** Only read for slices saved before `ccw` existed (they took the longer way round with this set). */
   flipped: boolean;
   /** Measure the whole loop instead of the part between start and end. */
   loop: boolean;

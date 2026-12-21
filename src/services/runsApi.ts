@@ -9,8 +9,9 @@ import type {
 } from '@/types/api';
 import type { ProjectFile } from '@/types/projectFile';
 import { ApiError, get, post } from './http';
+import { mockBackend } from './mock/mockBackend';
 
-export const runsApi = {
+const liveApi = {
   health(): Promise<Health> {
     return get<Health>('/health');
   },
@@ -51,3 +52,11 @@ export const runsApi = {
     return response.json();
   },
 };
+
+/**
+ * `npm run dev:mock` (Vite mode "mock") serves everything from static data in /public/mock, so the app
+ * works without the backend. Every other mode talks to the real API.
+ */
+export const USE_MOCK_API = import.meta.env.MODE === 'mock';
+
+export const runsApi: typeof liveApi = USE_MOCK_API ? mockBackend : liveApi;

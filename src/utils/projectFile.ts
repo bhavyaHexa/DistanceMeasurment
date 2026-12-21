@@ -52,6 +52,9 @@ function parseSliceResult(raw: unknown): SliceResult | null {
     normal,
     start,
     end,
+    anchorStart: asVec3(raw.anchorStart) ?? start,
+    anchorEnd: asVec3(raw.anchorEnd) ?? end,
+    ccw: typeof raw.ccw === 'boolean' ? raw.ccw : null,
     outline: asVec3List(raw.outline) ?? loop,
     arc,
     arcLength: typeof raw.arcLength === 'number' ? raw.arcLength : 0,
@@ -80,6 +83,7 @@ function parseSlice(raw: unknown, a: Vec3 | null, b: Vec3 | null): SliceCut | nu
     size: parsePlaneSize(raw.size),
     start,
     end,
+    ccw: typeof raw.ccw === 'boolean' ? raw.ccw : null,
     flipped: raw.flipped === true,
     loop: raw.loop === true,
     // Without a usable outline the slice is cut again once the model has loaded.

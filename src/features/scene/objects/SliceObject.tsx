@@ -20,8 +20,9 @@ const along = (from: Vec3, axis: Vec3, distance: number): Vec3 => [
 
 /**
  * A slice measurement in 3D: the outline where the cutting plane meets the model and the part of it that is
- * measured. When selected it shows S and E, which slide along the cut to choose the length. While its plane is
- * being adjusted it shows the plane instead, with handles to move and resize it, and A and B, which aim it.
+ * measured. When selected it shows S and E, which slide along the cut to choose the length, also while its plane is
+ * being adjusted. Then it shows the plane too, with handles to move and resize it. (A and B only aim the plane when
+ * the slice is made; afterwards the Tilt, Move and Size controls adjust it.)
  */
 export const SliceObject = observer(function SliceObject({ measurement: m }: { measurement: Measurement }) {
   const { measurements, viewer } = useStores();
@@ -38,6 +39,8 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
   // Nothing to draw when the cut found no outline: show the straight line A-B instead, as a hint.
   const path: Vec3[] | null = measured && measured.length >= 2 ? measured : null;
   const labelAt = path ? path[Math.floor(path.length / 2)] : midpoint(m.a, m.b);
+  // Where the measured part really begins and ends: S and E, or where the plane's edge cuts them off.
+  const ends = { start: result?.start ?? slice?.start ?? m.a, end: result?.end ?? slice?.end ?? m.b };
   const plane = adjusting ? measurements.slicePlane(m) : null;
   const size = measurements.planeSize(m);
 
@@ -59,11 +62,11 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
       )}
       <ValueLabel position={labelAt} color={color} text={measurements.formatValue(m)} emphasized={isSelected} />
 
-      {isSelected && slice && !adjusting && (
+      {isSelected && slice && (
         <>
           <DraggablePointMarker
             target={{ kind: 'cut', id: m.id, end: 'start' }}
-            position={slice.start}
+            position={ends.start}
             color={color}
             label="S"
             compact
@@ -71,7 +74,7 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
           />
           <DraggablePointMarker
             target={{ kind: 'cut', id: m.id, end: 'end' }}
-            position={slice.end}
+            position={ends.end}
             color={color}
             label="E"
             compact
@@ -82,22 +85,6 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
 
       {adjusting && slice && plane && (
         <>
-          <DraggablePointMarker
-            target={{ kind: 'measurement', id: m.id, end: 'a' }}
-            position={m.a}
-            color={color}
-            hollow
-            compact
-            title="Aim the plane"
-          />
-          <DraggablePointMarker
-            target={{ kind: 'measurement', id: m.id, end: 'b' }}
-            position={m.b}
-            color={color}
-            hollow
-            compact
-            title="Aim the plane"
-          />
           <DraggablePointMarker
             target={{ kind: 'plane', id: m.id, part: 'offset' }}
             position={along(plane.frame.center, plane.frame.normal, measurements.knobDistance)}
@@ -130,8 +117,8 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
 
       {!isSelected && (
         <>
-          <PointMarker position={slice?.start ?? m.a} color={color} />
-          <PointMarker position={slice?.end ?? m.b} color={color} />
+          <PointMarker position={ends.start} color={color} />
+          <PointMarker position={ends.end} color={color} />
         </>
       )}
     </group>

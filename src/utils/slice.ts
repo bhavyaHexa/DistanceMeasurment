@@ -288,37 +288,6 @@ function relax(points: Vec3[], closed: boolean, amount: number): Vec3[] {
   });
 }
 
-/** The parts of `outline` that lie inside the rectangle `size` around the plane's centre. */
-function clipOutline(outline: Outline, frame: PlaneFrame, size: PlaneSize): Outline[] {
-  const { points, closed } = outline;
-  const inside = points.map((p) => {
-    const d = sub(p, frame.center);
-    return Math.abs(dot(d, frame.u)) <= size.width / 2 && Math.abs(dot(d, frame.v)) <= size.height / 2;
-  });
-  if (inside.every(Boolean)) return [outline];
-  if (!inside.some(Boolean)) return [];
-
-  const n = points.length;
-  // Start where a run of inside points begins, so no run is split by where the list happens to start.
-  let first = 0;
-  if (closed) {
-    first = inside.findIndex((now, i) => now && !inside[(i + n - 1) % n]);
-  }
-  const runs: Vec3[][] = [];
-  let run: Vec3[] = [];
-  for (let k = 0; k < n; k++) {
-    const i = (first + k) % n;
-    if (inside[i]) {
-      run.push(points[i]);
-    } else if (run.length > 0) {
-      runs.push(run);
-      run = [];
-    }
-  }
-  if (run.length > 0) runs.push(run);
-  return runs.filter((r) => r.length >= 2).map((r) => ({ points: r, closed: false, bridged: outline.bridged }));
-}
-
 function outlineLength(outline: Outline): number {
   const { points, closed } = outline;
   let total = polylineLength(points);
@@ -411,29 +380,149 @@ function locate(outline: Outline, target: Vec3): Located {
   return best;
 }
 
-/** The part of the outline from position `from` forward to position `to` (wrapping round a closed outline). */
-function walkOutline(outline: Outline, from: Located, to: Located): Vec3[] {
-  const { points, closed } = outline;
-  const n = points.length;
-  const path: Vec3[] = [from.point];
-  let segment = Math.floor(from.at);
-  const target = Math.floor(to.at);
-  const wraps = closed && (target < segment || (target === segment && to.at < from.at));
-  let steps = (target - segment + n) % n;
-  if (!closed) steps = target - segment;
-  if (wraps && steps === 0) steps = n;
-  for (let k = 0; k < steps; k++) {
-    segment = (segment + 1) % n;
-    path.push(points[segment]);
-  }
-  path.push(to.point);
-  return path;
-}
-
 function thinOut(points: Vec3[]): Vec3[] {
   if (points.length <= MAX_DRAWN_POINTS) return points;
   const step = (points.length - 1) / (MAX_DRAWN_POINTS - 1);
   return Array.from({ length: MAX_DRAWN_POINTS }, (_, k) => points[Math.round(k * step)]);
+}
+
+const mod = (value: number, length: number) => ((value % length) + length) % length;
+const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+
+/**
+ * Orders an outline the same way every time, whatever order its pieces were joined in: a closed one runs
+ * counter-clockwise around the plane's normal, an open one runs along the plane's `u` axis. This is what makes
+ * "the direction from S to E" mean the same thing from one cut to the next.
+ */
+function orient(outline: Outline, frame: PlaneFrame): Outline {
+  const { points, closed } = outline;
+  let reverse: boolean;
+  if (closed) {
+    let area = 0;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      area += dot(a, frame.u) * dot(b, frame.v) - dot(b, frame.u) * dot(a, frame.v);
+    }
+    reverse = area < 0;
+  } else {
+    reverse = dot(sub(points[points.length - 1], points[0]), frame.u) < 0;
+  }
+  return reverse ? { ...outline, points: [...points].reverse() } : outline;
+}
+
+/** An outline with its length measured along it: `cum[i]` is the distance from its first point to point i. */
+interface Track {
+  outline: Outline;
+  cum: number[];
+  length: number;
+}
+
+function trackOf(outline: Outline): Track {
+  const { points, closed } = outline;
+  const segments = closed ? points.length : points.length - 1;
+  const cum = [0];
+  for (let i = 0; i < segments; i++) cum.push(cum[i] + Math.hypot(...sub(points[(i + 1) % points.length], points[i])));
+  return { outline, cum, length: cum[segments] };
+}
+
+/** How far along the track a located point is. */
+function distanceAlong(track: Track, located: Located): number {
+  const segments = track.cum.length - 1;
+  const i = Math.min(Math.floor(located.at), segments - 1);
+  return track.cum[i] + (located.at - i) * (track.cum[i + 1] - track.cum[i]);
+}
+
+/** The point at distance `s` along the track (wrapping round a closed one). */
+function pointAlong(track: Track, s: number): Vec3 {
+  const { outline, cum, length } = track;
+  const d = outline.closed ? mod(s, length) : Math.max(0, Math.min(length, s));
+  let low = 0;
+  let high = cum.length - 2;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (cum[middle] <= d) low = middle;
+    else high = middle - 1;
+  }
+  const span = cum[low + 1] - cum[low];
+  const a = outline.points[low];
+  const b = outline.points[(low + 1) % outline.points.length];
+  return span === 0 ? a : lerp(a, b, (d - cum[low]) / span);
+}
+
+/** The outline from distance `from` to distance `to` in direction `direction` (+1 or -1), as a polyline. */
+function pathAlong(track: Track, from: number, to: number, direction: 1 | -1): Vec3[] {
+  const { outline, cum, length } = track;
+  const path: Vec3[] = [pointAlong(track, from)];
+  const inner: { offset: number; point: Vec3 }[] = [];
+  if (outline.closed) {
+    const total = mod(direction * (to - from), length);
+    for (let i = 0; i < outline.points.length; i++) {
+      const offset = mod(direction * (cum[i] - from), length);
+      if (offset > 1e-12 && offset < total - 1e-12) inner.push({ offset, point: outline.points[i] });
+    }
+  } else {
+    const low = Math.min(from, to);
+    const high = Math.max(from, to);
+    const sign = to >= from ? 1 : -1;
+    for (let i = 0; i < outline.points.length; i++) {
+      if (cum[i] > low + 1e-12 && cum[i] < high - 1e-12) inner.push({ offset: sign * (cum[i] - from), point: outline.points[i] });
+    }
+  }
+  inner.sort((x, y) => x.offset - y.offset);
+  for (const { point } of inner) path.push(point);
+  path.push(pointAlong(track, to));
+  return path;
+}
+
+/** Cutting off the ends of segments that leave the rectangle: Liang-Barsky in the plane's own (u, v) coordinates. */
+function clipSegment(a: Vec3, b: Vec3, frame: PlaneFrame, size: PlaneSize): [number, number] | null {
+  const da = sub(a, frame.center);
+  const db = sub(b, frame.center);
+  const ax = dot(da, frame.u);
+  const ay = dot(da, frame.v);
+  const dx = dot(db, frame.u) - ax;
+  const dy = dot(db, frame.v) - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const limits: [number, number][] = [
+    [-dx, ax + size.width / 2],
+    [dx, size.width / 2 - ax],
+    [-dy, ay + size.height / 2],
+    [dy, size.height / 2 - ay],
+  ];
+  for (const [p, q] of limits) {
+    if (Math.abs(p) < 1e-15) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+
+/** The parts of a polyline that lie inside the rectangle `size` around the plane's centre. */
+function clipPath(points: Vec3[], frame: PlaneFrame, size: PlaneSize): Vec3[][] {
+  const runs: Vec3[][] = [];
+  let current: Vec3[] | null = null;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const clip = clipSegment(points[i], points[i + 1], frame, size);
+    if (!clip) {
+      current = null;
+      continue;
+    }
+    const [t0, t1] = clip;
+    if (!current || t0 > 1e-12) {
+      current = [lerp(points[i], points[i + 1], t0)];
+      runs.push(current);
+    }
+    current.push(lerp(points[i], points[i + 1], t1));
+    if (t1 < 1 - 1e-12) current = null;
+  }
+  return runs;
 }
 
 /** Scene length a slice measures, per its Arc/Loop setting; null when there is nothing to measure. */
@@ -451,18 +540,29 @@ export interface SliceInput {
   tilt: number;
   offset: number;
   size: PlaneSize | null;
+  /** Where the measured part's ends were; they are put back on the outline wherever the plane has moved it. */
   start: Vec3;
   end: Vec3;
+  /** Which way round a closed outline S to E runs (counter-clockwise about the plane's normal); null until decided. */
+  ccw: boolean | null;
+  /** Only used to decide `ccw` for slices saved before it existed: they took the longer way round with this. */
   flipped: boolean;
+  /** The plane's normal in the last cut, to tell when aiming A and B turned the plane over. */
+  prevNormal: Vec3 | null;
+  /** One end being dragged to `point`: it follows the pointer along the outline but cannot pass the other end. */
+  move?: { end: 'start' | 'end'; point: Vec3 };
 }
 
 /** A result with nothing to measure; the start and end are kept so they are still there when the cut comes back. */
-function nothing(status: SliceResult['status'], normal: Vec3, input: SliceInput): SliceResult {
+function nothing(status: SliceResult['status'], normal: Vec3, input: SliceInput, ccw: boolean | null): SliceResult {
   return {
     status,
     normal,
     start: input.start,
     end: input.end,
+    anchorStart: input.start,
+    anchorEnd: input.end,
+    ccw,
     outline: [],
     arc: [],
     arcLength: 0,
@@ -472,33 +572,39 @@ function nothing(status: SliceResult['status'], normal: Vec3, input: SliceInput)
   };
 }
 
+/** The two ends of the measured part never get closer than this fraction of the outline, so they cannot swap. */
+const MIN_GAP = 0.002;
+
 /**
  * Cuts the model with the plane through `a` and `b` that contains the viewing direction, turned by `tilt` degrees
  * around the line A-B and moved by `offset` along its normal, and measures the outline of the cut: the part from
- * `start` to `end` and, where the cut closes on itself, the whole loop. A closed outline has two ways round from
- * start to end: the shorter is used, or the longer with `flipped`. (Which one never depends on where the camera is,
- * so orbiting the model cannot change what is measured.) With `size`, only the cut inside that rectangle in the
- * plane counts.
+ * `start` to `end` and, where the cut closes on itself, the whole loop.
+ *
+ * The part always runs from S to E in the same direction round a closed outline (`ccw`, fixed when the slice is
+ * first cut and changed only by flipping), never "whichever way is shorter", and S and E cannot pass each other.
+ * `start` and `end` are anchors: they are put back on the cut wherever the plane has moved it, even where the
+ * plane's size hides them, so making the plane small and big again returns them. With `size`, only the cut inside
+ * that rectangle in the plane is measured: the part of S-to-E inside it (the longest, if it leaves and re-enters).
  */
 export function sliceModel(root: THREE.Object3D, input: SliceInput): SliceResult {
   const frame = planeFrame(input.a, input.b, input.viewDir, input.tilt, input.offset);
-  if (!frame) return nothing('degenerate', [0, 1, 0], input);
+  if (!frame) return nothing('degenerate', [0, 1, 0], input, input.ccw);
   const { normal } = frame;
+  // Aiming A and B across each other turns the plane over: keep the same physical side of the cut.
+  let ccw = input.ccw;
+  if (ccw !== null && input.prevNormal && dot(input.prevNormal, normal) < 0) ccw = !ccw;
+
   const model = worldModel(root);
-  if (!model) return nothing('no-cut', normal, input);
+  if (!model) return nothing('no-cut', normal, input, ccw);
 
   const pieces = cutTriangles(model, normal, dot(normal, frame.center));
   const joined = joinPieces(pieces, model.size);
-  if (joined.length === 0) return nothing('no-cut', normal, input);
-  const bridged = bridgeGaps(joined, GAP_PIECES * typicalPiece(pieces, model.size));
-  const outlines = input.size ? bridged.flatMap((o) => clipOutline(o, frame, input.size!)) : bridged;
-  if (outlines.length === 0) return nothing('no-cut', normal, input);
+  if (joined.length === 0) return nothing('no-cut', normal, input, ccw);
+  const outlines = bridgeGaps(joined, GAP_PIECES * typicalPiece(pieces, model.size));
 
-  // The outline that the start and end of the measured part are nearest to. This is judged on the raw outlines:
-  // smoothing moves them by about the scan's noise.
-  // With a size set, the rectangle itself may have cut the outline away from them, so they follow it wherever it is.
-  const allowed = (p: Vec3) =>
-    input.size ? model.size : Math.abs(dot(sub(p, frame.center), normal)) + model.size * SNAP_SLACK;
+  // The outline that the start and end are nearest to. This is judged on the raw outlines: smoothing moves them by
+  // about the scan's noise. The ends may be as far from it as they are from the plane (the plane may just have moved).
+  const allowed = (p: Vec3) => Math.abs(dot(sub(p, frame.center), normal)) + model.size * SNAP_SLACK;
   let chosen: Outline | null = null;
   let bestError = Infinity;
   for (const candidate of outlines) {
@@ -510,33 +616,80 @@ export function sliceModel(root: THREE.Object3D, input: SliceInput): SliceResult
       bestError = error;
     }
   }
-  if (!chosen) return nothing('not-same-cut', normal, input);
+  if (!chosen) return nothing('not-same-cut', normal, input, ccw);
 
-  const outline = smoothOutline(chosen);
-  const from = locate(outline, input.start);
-  const to = locate(outline, input.end);
-  let arc: Vec3[];
+  const track = trackOf(orient(smoothOutline(chosen), frame));
+  const { outline, length } = track;
+  const place = (point: Vec3) => distanceAlong(track, locate(outline, point));
+  let from = place(input.start);
+  let to = place(input.end);
+  const minGap = length * MIN_GAP;
+
+  let direction: 1 | -1 = 1;
+  if (outline.closed) {
+    // How far it is from `a` to `b` going in `dir`.
+    const gapBetween = (a: number, b: number, dir: 1 | -1) => mod(dir * (b - a), length);
+    if (ccw === null) {
+      const forward = gapBetween(from, to, 1);
+      ccw = forward <= length - forward;
+      if (input.flipped) ccw = !ccw;
+    }
+    direction = ccw ? 1 : -1;
+    if (input.move) {
+      const target = place(input.move.point);
+      const movingStart = input.move.end === 'start';
+      const before = gapBetween(from, to, direction);
+      let gap = movingStart ? gapBetween(target, to, direction) : gapBetween(from, target, direction);
+      // A jump of more than half the loop means the pointer went across the other end: stop there instead.
+      if (Math.abs(gap - before) > length / 2) gap = before < length / 2 ? 0 : length;
+      gap = Math.max(minGap, Math.min(length - minGap, gap));
+      if (movingStart) from = mod(to - direction * gap, length);
+      else to = mod(from + direction * gap, length);
+    }
+  } else {
+    const startFirst = from <= to;
+    if (input.move) {
+      const target = place(input.move.point);
+      if (input.move.end === 'start') from = startFirst ? Math.min(target, to - minGap) : Math.max(target, to + minGap);
+      else to = startFirst ? Math.max(target, from + minGap) : Math.min(target, from - minGap);
+      from = Math.max(0, Math.min(length, from));
+      to = Math.max(0, Math.min(length, to));
+    }
+  }
+
+  const anchorStart = pointAlong(track, from);
+  const anchorEnd = pointAlong(track, to);
+  const full = pathAlong(track, from, to, direction);
+
+  // With a size, only the part of S-to-E inside the rectangle counts.
+  let arc = full;
+  if (input.size) {
+    const runs = clipPath(full, frame, input.size);
+    if (runs.length === 0) return nothing('no-cut', normal, { ...input, start: anchorStart, end: anchorEnd }, ccw);
+    arc = runs.reduce((best, run) => (polylineLength(run) > polylineLength(best) ? run : best));
+  }
+
+  // The whole loop is measured only when it lies entirely inside the plane.
   let loop: Vec3[] = [];
   if (outline.closed) {
-    const forward = walkOutline(outline, from, to);
-    const backward = walkOutline(outline, to, from).reverse();
-    const forwardIsShorter = polylineLength(forward) <= polylineLength(backward);
-    arc = forwardIsShorter !== input.flipped ? forward : backward;
-    loop = [...outline.points, outline.points[0]];
-  } else {
-    arc = from.at <= to.at ? walkOutline(outline, from, to) : walkOutline(outline, to, from).reverse();
+    const whole = [...outline.points, outline.points[0]];
+    const kept = input.size ? clipPath(whole, frame, input.size) : null;
+    if (!kept || (kept.length === 1 && kept[0].length === whole.length)) loop = whole;
   }
 
   return {
     status: outline.closed ? 'ok' : 'open',
     normal,
-    start: from.point,
-    end: to.point,
-    outline: thinOut(outline.closed ? loop : outline.points),
+    start: arc[0],
+    end: arc[arc.length - 1],
+    anchorStart,
+    anchorEnd,
+    ccw,
+    outline: thinOut(outline.closed ? [...outline.points, outline.points[0]] : outline.points),
     arc: thinOut(arc),
     arcLength: polylineLength(arc),
     loop: thinOut(loop),
-    loopLength: outline.closed ? polylineLength(loop) : null,
+    loopLength: loop.length > 0 ? polylineLength(loop) : null,
     bridged: chosen.bridged === true,
   };
 }

@@ -31,7 +31,10 @@ export const SliceControls = observer(function SliceControls({ measurement: m }:
     ? 'The cut had a crack that was bridged with a straight line.'
     : result?.status === 'open'
       ? 'The cut is not a closed loop here, so there is no whole loop.'
-      : null;
+      : result?.status === 'ok' && !hasLoop
+        ? 'The plane is smaller than the loop. Enlarge it to measure the whole loop.'
+        : null;
+  const canFlip = result?.status === 'ok' && !slice.loop;
 
   const choices = [
     { loop: false, label: 'S → E', value: measurements.formatSliceLength(m, 'arc'), enabled: !problem },
@@ -78,9 +81,9 @@ export const SliceControls = observer(function SliceControls({ measurement: m }:
         </button>
         <button
           type="button"
-          disabled={!hasLoop || slice.loop}
-          onClick={() => measurements.setSlice(m.id, { flipped: !slice.flipped })}
-          title="Measure the longer way round the cut"
+          disabled={!canFlip}
+          onClick={() => measurements.flipSide(m.id)}
+          title="Measure the portion on the other side between S and E"
           className="flex cursor-pointer items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:cursor-default disabled:opacity-40"
         >
           <FlipHorizontal2 aria-hidden className="size-3.5" />

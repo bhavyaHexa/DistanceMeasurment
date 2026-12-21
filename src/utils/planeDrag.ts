@@ -35,3 +35,53 @@ export function rayOnPlane(ray: THREE.Ray, center: Vec3, normal: Vec3): Vec3 | n
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(...normal), new THREE.Vector3(...center));
   return ray.intersectPlane(plane, new THREE.Vector3())?.toArray() ?? null;
 }
+
+/** Outline points nearer than this many pixels to the best one on screen count as tied, so nearness in 3D decides. */
+const OUTLINE_TIE_PX = 8;
+
+/**
+ * The point on a polyline (a cut outline) that is nearest the pointer on screen. Where a loop seen from the side
+ * overlaps itself, several points are about equally near the pointer: the one nearest `near` in 3D wins, so a handle
+ * being dragged follows the part of the outline it is on instead of jumping to the far side of the model.
+ */
+export function nearestOnOutline(
+  points: Vec3[],
+  near: Vec3,
+  clientX: number,
+  clientY: number,
+  camera: THREE.Camera,
+  canvas: HTMLElement,
+): Vec3 | null {
+  const rect = canvas.getBoundingClientRect();
+  const screen = points.map((p) => {
+    const projected = new THREE.Vector3(...p).project(camera);
+    return { x: ((projected.x + 1) / 2) * rect.width + rect.left, y: ((1 - projected.y) / 2) * rect.height + rect.top, visible: projected.z > -1 && projected.z < 1 };
+  });
+  const candidates: { px: number; point: Vec3 }[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = screen[i];
+    const b = screen[i + 1];
+    if (!a.visible || !b.visible) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((clientX - a.x) * dx + (clientY - a.y) * dy) / lengthSq));
+    const px = Math.hypot(clientX - (a.x + t * dx), clientY - (a.y + t * dy));
+    const p = points[i];
+    const q = points[i + 1];
+    candidates.push({ px, point: [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]), p[2] + t * (q[2] - p[2])] });
+  }
+  if (candidates.length === 0) return null;
+  const closest = Math.min(...candidates.map((c) => c.px));
+  let best: Vec3 | null = null;
+  let bestDistance = Infinity;
+  for (const { px, point } of candidates) {
+    if (px > closest + OUTLINE_TIE_PX) continue;
+    const distance = Math.hypot(point[0] - near[0], point[1] - near[1], point[2] - near[2]);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = point;
+    }
+  }
+  return best;
+}

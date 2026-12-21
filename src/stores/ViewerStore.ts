@@ -82,6 +82,8 @@ export class ViewerStore {
     const drag = this.drag;
     this.drag = null;
     if (!drag || drag.current === drag.start) return;
+    // A slice keeps its own undo (it has to put back more than one point).
+    if (this.isSliceTarget(drag.target)) return;
     this.root.history.push(() => this.movePoint(drag.target, drag.start));
   }
 
@@ -93,6 +95,11 @@ export class ViewerStore {
     this.hoverPoint = null;
     this.drag = null;
     this.root.selection.reset();
+  }
+
+  private isSliceTarget(target: DragTarget): boolean {
+    if (target.kind === 'cut' || target.kind === 'plane') return true;
+    return target.kind === 'measurement' && this.root.measurements.items.some((m) => m.id === target.id && m.slice !== null);
   }
 
   private movePoint(target: DragTarget, point: Vec3) {

@@ -20,6 +20,8 @@ const MIN_PLANE_FACTOR = 0.05;
 const OFFSET_FACTOR = 1.5;
 /** The plane's grab handle floats this fraction of the model's radius in front of it, so it does not hide the cut. */
 const KNOB_FACTOR = 0.12;
+/** Changes to a slice this close together (dragging a slider or a handle) are undone as one step. */
+const UNDO_MERGE_MS = 700;
 
 /**
  * The measurement list. Items are replaced (never mutated) on change, so the shallow
@@ -35,6 +37,9 @@ export class MeasurementStore {
   /** The slice whose plane is being adjusted (shown, with handles) rather than its measured length. */
   planeEditId: string | null = null;
   private nextColorIndex = 0;
+  /** The slice whose last change is still open to merging into the same undo step, and when it was last changed. */
+  private undoId: string | null = null;
+  private undoAt = 0;
 
   private readonly root: RootStore;
 
@@ -143,6 +148,8 @@ export class MeasurementStore {
             // The measured part starts out as the stretch between the two clicks.
             start: placing.a,
             end: point,
+            // Which way round S to E runs is decided at the first cut (the shorter way) and kept from then on.
+            ccw: null,
             flipped: false,
             loop: false,
             result: null,
@@ -190,16 +197,26 @@ export class MeasurementStore {
     this.update(id, { selectedAxis: mode });
   }
 
-  /** Changes a slice's settings (plane tilt, offset and size, which way round, part or loop) and cuts again. */
-  setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'offset' | 'size' | 'flipped' | 'loop'>>) {
+  /** Changes a slice's settings (plane tilt, offset and size, part or loop) and cuts again. */
+  setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'offset' | 'size' | 'loop'>>) {
     const slice = this.items.find((m) => m.id === id)?.slice;
     if (slice) this.update(id, { slice: { ...slice, ...patch } });
   }
 
-  /** Moves one end of a slice's measured part; it snaps onto the nearest point of the cut outline. */
+  /** Switches a closed slice to the portion on the other side between S and E. */
+  flipSide(id: string) {
+    const slice = this.items.find((m) => m.id === id)?.slice;
+    const ccw = slice?.result?.ccw ?? slice?.ccw ?? null;
+    if (slice && ccw !== null) this.update(id, { slice: { ...slice, ccw: !ccw } });
+  }
+
+  /**
+   * Drags one end of a slice's measured part to `point`. It follows the cut outline and stops when it reaches the
+   * other end, so S and E never swap places or switch which side is measured.
+   */
   moveCutEnd(id: string, end: 'start' | 'end', point: Vec3) {
     const slice = this.items.find((m) => m.id === id)?.slice;
-    if (slice) this.update(id, { slice: { ...slice, [end]: point } });
+    if (slice) this.update(id, { slice: { ...slice } }, { end, point });
   }
 
   /** The cutting plane of a slice, and the middle of A-B that it is offset from. */
@@ -281,7 +298,18 @@ export class MeasurementStore {
 
   /** Moves every point with `remap`, e.g. when a save made before the orientation fix is opened. */
   remapPoints(remap: (point: Vec3) => Vec3) {
-    this.items = this.items.map((m) => ({ ...m, a: m.a && remap(m.a), b: m.b && remap(m.b) }));
+    const zero = remap([0, 0, 0]);
+    const turn = (v: Vec3): Vec3 => {
+      const r = remap(v);
+      return [r[0] - zero[0], r[1] - zero[1], r[2] - zero[2]];
+    };
+    this.items = this.items.map((m) => ({
+      ...m,
+      a: m.a && remap(m.a),
+      b: m.b && remap(m.b),
+      // The saved outline is in the old frame: drop it, and it is cut again once the model is there.
+      slice: m.slice && { ...m.slice, viewDir: turn(m.slice.viewDir), start: remap(m.slice.start), end: remap(m.slice.end), result: null },
+    }));
   }
 
   clearAll() {
@@ -359,23 +387,50 @@ export class MeasurementStore {
     return formatLength(sceneToUnit(sceneLength, this.root.calibration.metersPerSceneUnit!, unit), unit);
   }
 
-  /** `m` with its slice cut again from its current points and settings. */
-  private withOutline(m: Measurement): Measurement {
+  /** `m` with its slice cut again from its current points and settings; `move` drags one end of the measured part. */
+  private withOutline(m: Measurement, move?: { end: 'start' | 'end'; point: Vec3 }): Measurement {
     const scene = this.root.model.scene;
     if (!m.slice || !m.a || !m.b || !scene) return m;
-    const { viewDir, tilt, offset, size, start, end, flipped } = m.slice;
-    const result = sliceModel(scene, { a: m.a, b: m.b, viewDir, tilt, offset, size, start, end, flipped });
-    // The measured part's ends are kept where the cut put them: on the outline.
-    return { ...m, slice: { ...m.slice, start: result.start, end: result.end, result } };
+    const { viewDir, tilt, offset, size, start, end, ccw, flipped, result: before } = m.slice;
+    const prevNormal = before && before.status !== 'degenerate' ? before.normal : null;
+    const result = sliceModel(scene, { a: m.a, b: m.b, viewDir, tilt, offset, size, start, end, ccw, flipped, prevNormal, move });
+    // S and E are remembered where they sit on the whole cut, so the plane's size hiding them does not lose them.
+    return { ...m, slice: { ...m.slice, start: result.anchorStart, end: result.anchorEnd, ccw: result.ccw, result } };
   }
 
-  private update(id: string, patch: Partial<Measurement>) {
+  private update(id: string, patch: Partial<Measurement>, move?: { end: 'start' | 'end'; point: Vec3 }) {
     const index = this.items.findIndex((m) => m.id === id);
     if (index < 0) return;
-    let next: Measurement = { ...this.items[index], ...patch };
+    const before = this.items[index];
+    let next: Measurement = { ...before, ...patch };
     // A slice's outline follows its points and settings.
-    if (next.slice && next.a && next.b && ('a' in patch || 'b' in patch || 'slice' in patch)) next = this.withOutline(next);
+    if (next.slice && next.a && next.b && ('a' in patch || 'b' in patch || 'slice' in patch)) {
+      next = this.withOutline(next, move);
+      if (before.slice) this.rememberForUndo(before, patch);
+    }
     this.items[index] = next;
+  }
+
+  /**
+   * Makes a change to an existing slice undoable. Changes that arrive in a stream (a slider, a drag) within
+   * UNDO_MERGE_MS of each other are one undo step; a click on a button or a new gesture is its own.
+   */
+  private rememberForUndo(before: Measurement, patch: Partial<Measurement>) {
+    const slice = patch.slice;
+    const old = before.slice;
+    const continuous =
+      !slice || !old || (slice.loop === old.loop && slice.ccw === old.ccw) || 'a' in patch || 'b' in patch;
+    const now = Date.now();
+    if (continuous && this.undoId === before.id && now - this.undoAt < UNDO_MERGE_MS) {
+      this.undoAt = now;
+      return;
+    }
+    this.undoId = continuous ? before.id : null;
+    this.undoAt = now;
+    this.root.history.push(() => {
+      this.undoId = null;
+      this.items = this.items.map((m) => (m.id === before.id ? before : m));
+    });
   }
 
   private removeWithoutHistory(id: string) {

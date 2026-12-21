@@ -3,12 +3,13 @@ import { useThree } from '@react-three/fiber';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
-import { nearestOnLine, pointerRay, rayOnPlane } from '@/utils/planeDrag';
+import { nearestOnLine, nearestOnOutline, pointerRay, rayOnPlane } from '@/utils/planeDrag';
 import { pickModelPoint } from '@/utils/picking';
 
 /**
- * Returns a pointer-down handler that drags `target`: points and the ends of a slice's measured part slide
- * across the model surface; a slice's plane follows the pointer along its axis (position) or across itself (size).
+ * Returns a pointer-down handler that drags `target`: points slide across the model surface; the ends of a slice's
+ * measured part slide along its cut outline; a slice's plane follows the pointer along its axis (position) or across
+ * itself (size).
  */
 export function usePointDrag(target: DragTarget, position: Vec3) {
   const { model, viewer, measurements } = useStores();
@@ -30,9 +31,15 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
         ? nearestOnLine(ray, plane.middle, plane.frame.normal)
         : rayOnPlane(ray, plane.frame.center, plane.frame.normal);
     }
+    if (target.kind === 'cut') {
+      // The ends of a slice's measured part slide along its outline, wherever the pointer is nearest to it on screen.
+      const slice = measurements.items.find((m) => m.id === target.id)?.slice;
+      const outline = slice?.result?.outline;
+      if (!slice || !outline || outline.length < 2) return null;
+      return nearestOnOutline(outline, slice[target.end], move.clientX, move.clientY, camera, gl.domElement);
+    }
     if (!model.scene) return null;
-    // The ends of a slice's measured part follow the surface freely; the store puts them on the cut outline.
-    const snap = target.kind !== 'cut' && viewer.snapToEdges;
+    const snap = viewer.snapToEdges;
     return pickModelPoint(move.clientX, move.clientY, camera, gl.domElement, model.scene, snap);
   };
 
