@@ -5,15 +5,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from '@/hooks/useStores';
 import type { HintTone } from '@/types/workspace';
-import { cn } from '@/utils/cn';
 import { SelectionInfo, SelectionToolbar } from './SelectionControls';
-
-const HINT_DOT: Record<HintTone, string> = {
-  neutral: 'bg-gray-400',
-  active: 'bg-blue-400',
-  calibration: 'bg-amber-400',
-  success: 'bg-green-400',
-};
 
 /** Floating controls over the 3D view: camera tools and the current hint. */
 export const ViewportControls = observer(function ViewportControls() {
@@ -71,19 +63,9 @@ export const ViewportControls = observer(function ViewportControls() {
         )}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col-reverse items-center gap-2 sm:inset-x-4 sm:bottom-4 sm:flex-row sm:items-end">
-        {hint && (
-          <div className="flex flex-1 justify-center sm:pr-36">
-            <p
-              role="status"
-              className="flex items-center gap-2.5 rounded-full bg-gray-900 px-4 py-2.5 text-[13px] text-white shadow-lg"
-            >
-              <span aria-hidden className={cn('size-2 shrink-0 rounded-full', HINT_DOT[hint.tone])} />
-              {hint.text}
-            </p>
-          </div>
-        )}
-      </div>
+      <p role="status" className="sr-only">
+        {hint?.text}
+      </p>
     </>
   );
 });
