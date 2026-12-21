@@ -40,8 +40,9 @@ export const WorkspacePage = observer(function WorkspacePage() {
             <UploadPanel />
           ) : (
             <>
-              <ViewportControls />
-              <VideoPreview />
+              <ViewportControls>
+                <VideoPreview />
+              </ViewportControls>
               {SELECTION_ENABLED && <SelectionMenu />}
             </>
           )}
