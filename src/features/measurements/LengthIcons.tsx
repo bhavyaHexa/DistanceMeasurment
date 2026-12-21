@@ -1,0 +1,25 @@
+/** Icons for the two lengths a slice can report. Both draw in `currentColor`. */
+
+interface IconProps {
+  className?: string;
+}
+
+/** The part of the cut from the start point (filled) to the end point (hollow). */
+export function ArcLengthIcon({ className }: IconProps) {
+  return (
+    <svg aria-hidden viewBox="0 0 30 14" fill="none" stroke="currentColor" className={className}>
+      <path d="M5 10Q15 0 25 10" strokeWidth={2} />
+      <circle cx={5} cy={10} r={3.2} fill="currentColor" stroke="none" />
+      <circle cx={25} cy={10} r={3} fill="white" strokeWidth={2} />
+    </svg>
+  );
+}
+
+/** The whole closed outline of the cut. */
+export function LoopLengthIcon({ className }: IconProps) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" className={className}>
+      <circle cx={8} cy={8} r={6} strokeWidth={2.2} />
+    </svg>
+  );
+}

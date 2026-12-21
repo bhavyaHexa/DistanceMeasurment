@@ -84,7 +84,7 @@ export class WorkspaceStore {
         return {
           text: measurements.isAdjustingPlane(measurements.selected.id)
             ? 'Drag the handles on the plane to move or resize it'
-            : 'Drag S and E along the cut to choose the length',
+            : 'Drag the start and end points along the cut to choose the length',
           tone: 'active',
         };
       }

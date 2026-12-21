@@ -68,7 +68,6 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
             target={{ kind: 'cut', id: m.id, end: 'start' }}
             position={ends.start}
             color={color}
-            label="S"
             compact
             title="Start: drag along the cut"
           />
@@ -76,7 +75,6 @@ export const SliceObject = observer(function SliceObject({ measurement: m }: { m
             target={{ kind: 'cut', id: m.id, end: 'end' }}
             position={ends.end}
             color={color}
-            label="E"
             compact
             title="End: drag along the cut"
           />

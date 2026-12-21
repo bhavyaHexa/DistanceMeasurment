@@ -3,16 +3,19 @@ import { ChevronDown, FlipHorizontal2, RotateCcw } from 'lucide-react';
 import { useStores } from '@/hooks/useStores';
 import type { Measurement, SliceStatus } from '@/types/measurement';
 import { cn } from '@/utils/cn';
+import { measureColor } from '@/utils/measureColors';
+import { ArcLengthIcon, LoopLengthIcon } from './LengthIcons';
 import { SliderRow } from './SliderRow';
 
 const PROBLEMS: Partial<Record<SliceStatus, string>> = {
   degenerate: 'A and B point along the view, so the cut plane is undefined. Rotate the view and place them again.',
   'no-cut': 'The plane does not cross the model here. Move or enlarge the plane.',
-  'not-same-cut': 'S and E are not on the same cut outline. Drag one of them onto the same outline as the other.',
+  'not-same-cut': 'The start and end points are not on the same cut outline. Drag one of them onto the same outline as the other.',
 };
 
 /**
- * What a selected slice measures: the part of the cut between S and E (dragged in the 3D view) or the whole loop.
+ * What a selected slice measures: the part of the cut between the start and end points (dragged in the 3D view)
+ * or the whole loop.
  * The cutting plane's tilt, position and size are tucked away under "Adjust plane".
  */
 export const SliceControls = observer(function SliceControls({ measurement: m }: { measurement: Measurement }) {
@@ -35,16 +38,31 @@ export const SliceControls = observer(function SliceControls({ measurement: m }:
         ? 'The plane is smaller than the loop. Enlarge it to measure the whole loop.'
         : null;
   const canFlip = result?.status === 'ok' && !slice.loop;
+  const color = measureColor(m.colorIndex);
 
   const choices = [
-    { loop: false, label: 'S → E', value: measurements.formatSliceLength(m, 'arc'), enabled: !problem },
-    { loop: true, label: 'Whole loop', value: measurements.formatSliceLength(m, 'loop'), enabled: hasLoop },
+    {
+      loop: false,
+      label: 'Start to end',
+      Icon: ArcLengthIcon,
+      iconClass: 'h-3.5 w-[30px]',
+      value: measurements.formatSliceLength(m, 'arc'),
+      enabled: !problem,
+    },
+    {
+      loop: true,
+      label: 'Whole loop',
+      Icon: LoopLengthIcon,
+      iconClass: 'size-4',
+      value: measurements.formatSliceLength(m, 'loop'),
+      enabled: hasLoop,
+    },
   ];
 
   return (
     <div className="flex flex-col gap-2">
       <div role="radiogroup" aria-label="Length to report" className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-[3px]">
-        {choices.map(({ loop, label, value, enabled }) => {
+        {choices.map(({ loop, label, Icon, iconClass, value, enabled }) => {
           const checked = slice.loop === loop;
           return (
             <button
@@ -53,13 +71,17 @@ export const SliceControls = observer(function SliceControls({ measurement: m }:
               role="radio"
               aria-checked={checked}
               disabled={!enabled}
+              title={label}
               onClick={() => measurements.setSlice(m.id, { loop })}
               className={cn(
-                'flex h-10 cursor-pointer flex-col items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                'flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                 checked ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900',
               )}
             >
-              <span className="text-[11px] font-medium text-gray-500">{label}</span>
+              <span aria-hidden className="flex shrink-0" style={{ color }}>
+                <Icon className={iconClass} />
+              </span>
+              <span className="sr-only">{label}:</span>
               <span className="text-sm font-semibold tabular-nums">{value}</span>
             </button>
           );
@@ -83,7 +105,7 @@ export const SliceControls = observer(function SliceControls({ measurement: m }:
           type="button"
           disabled={!canFlip}
           onClick={() => measurements.flipSide(m.id)}
-          title="Measure the portion on the other side between S and E"
+          title="Measure the portion on the other side between the start and end points"
           className="flex cursor-pointer items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:cursor-default disabled:opacity-40"
         >
           <FlipHorizontal2 aria-hidden className="size-3.5" />
