@@ -1,10 +1,14 @@
 import { Html } from '@react-three/drei';
 import type { LucideIcon } from 'lucide-react';
+import { observer } from 'mobx-react-lite';
 import type { ComponentType, CSSProperties } from 'react';
+import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
 import { cn } from '@/utils/cn';
 import { usePointDrag } from '../hooks/usePointDrag';
+import { CrosshairIcon } from './CrosshairIcon';
+import { PointLoupe } from './PointLoupe';
 
 interface DraggablePointMarkerProps {
   target: DragTarget;
@@ -23,18 +27,40 @@ interface DraggablePointMarkerProps {
   /** Tooltip. */
   title?: string;
   /**
-   * Icon that replaces the label while the pointer is over the marker (e.g. a crosshair). The disc behind it
-   * disappears too, so the surface under the point stays visible.
+   * Icon that replaces the label while the pointer is over the marker; a crosshair by default for points. The disc
+   * behind it disappears too, so the surface under the point stays visible.
    */
   hoverIcon?: ComponentType<{ className?: string }>;
 }
 
-export function DraggablePointMarker({ target, position, color, label, icon: Icon, square, hollow, compact, title, hoverIcon: HoverIcon }: DraggablePointMarkerProps) {
+/**
+ * A handle that can be dragged. A point on the model (anything but a square or icon handle) shows a crosshair while
+ * hovered and a magnifier while dragged, so it can be placed precisely.
+ */
+export const DraggablePointMarker = observer(function DraggablePointMarker({
+  target,
+  position,
+  color,
+  label,
+  icon: Icon,
+  square,
+  hollow,
+  compact,
+  title,
+  hoverIcon,
+}: DraggablePointMarkerProps) {
+  const { viewer } = useStores();
   const onPointerDown = usePointDrag(target, position);
+  const isPoint = !Icon && !square;
+  const HoverIcon = hoverIcon ?? (isPoint ? CrosshairIcon : undefined);
+  const dragged = viewer.drag?.target;
+  const isDragged = isPoint && !!dragged && JSON.stringify(dragged) === JSON.stringify(target);
   // The colour goes through a CSS variable so hover classes can drop the disc (inline styles would win over them).
   const bareOnHover = !!HoverIcon && !Icon && !hollow;
 
   return (
+    <>
+    {isDragged && <PointLoupe point={position} />}
     <Html position={position} center zIndexRange={hollow ? [96, 0] : [100, 0]}>
       <span
         role="presentation"
@@ -77,5 +103,6 @@ export function DraggablePointMarker({ target, position, color, label, icon: Ico
         )}
       </span>
     </Html>
+    </>
   );
-}
+});

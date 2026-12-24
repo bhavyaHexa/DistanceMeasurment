@@ -10,8 +10,11 @@ const SIZE = 150;
 const SUPERSAMPLE = 2;
 /** How much closer the magnifier looks than the main view. */
 const ZOOM = 4;
-/** Space between the point and the magnifier, and between the magnifier and the viewport edge. */
-const GAP = 24;
+/** Space between the point and the round magnifier's rim, along the diagonal the magnifier sits on (CSS pixels). */
+const RIM_GAP = 32;
+/** How far the magnifier's box is offset from the point on each axis, so its rim is RIM_GAP from the point. */
+const GAP = Math.max(0, (SIZE / 2 + RIM_GAP) / Math.SQRT2 - SIZE / 2);
+/** Space between the magnifier and the viewport edge. */
 const EDGE = 8;
 
 /** Drawn this wide in the magnifier's centre. */

@@ -1,5 +1,5 @@
 /**
- * The one crosshair used for calibration points: in the magnifier and on a point marker while it is hovered.
+ * The one crosshair used for every draggable point: in the magnifier and on a point marker while it is hovered.
  * Four short hairlines with a gap round the point and a small dot on it, each line edged in white so it
  * reads on any surface. Coordinates are relative to the centre; strokes keep their width at any size.
  */
