@@ -7,6 +7,7 @@ import { useStores } from '@/hooks/useStores';
 import { FitController } from './FitController';
 import { ModelViewer } from './ModelViewer';
 import { SceneOverlay } from './SceneOverlay';
+import { ZoomStyleController } from './ZoomStyleController';
 
 const CAMERA = { position: [3, 3, 3] as [number, number, number], fov: 50, near: 0.0001, far: 100000 };
 const BACKGROUND = '#eef0f3';
@@ -15,6 +16,7 @@ const GRID_COLORS = ['#c4c9d2', '#dde1e7'] as const;
 export const SceneCanvas = observer(function SceneCanvas() {
   const { model, viewer } = useStores();
   const { size, divisions } = model.grid;
+  const cadZoom = viewer.zoomStyle === 'cad';
 
   return (
     <Canvas
@@ -43,13 +45,18 @@ export const SceneCanvas = observer(function SceneCanvas() {
         makeDefault
         enabled={!viewer.isDragging}
         minDistance={0.0001}
-        zoomSpeed={3}
+        // CAD: zoom toward the pointer in smaller steps and stop at once. Web: zoom toward the centre and glide.
+        zoomToCursor={cadZoom}
+        enableDamping={!cadZoom}
+        zoomSpeed={cadZoom ? 1.5 : 3}
         mouseButtons={{
           LEFT: viewer.viewTool === 'pan' ? MOUSE.PAN : MOUSE.ROTATE,
           MIDDLE: MOUSE.DOLLY,
           RIGHT: MOUSE.PAN,
         }}
       />
+
+      <ZoomStyleController />
 
       <GizmoHelper alignment="bottom-right" margin={[64, 64]}>
         <GizmoViewport />

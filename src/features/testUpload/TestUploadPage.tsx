@@ -14,6 +14,7 @@ import { ViewportControls } from '@/features/workspace/ViewportControls';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useStores } from '@/hooks/useStores';
 import { UNITS } from '@/utils/units';
+import { SettingsMenu } from '@/features/workspace/SettingsMenu';
 
 /** Standalone page: pick a local GLB and go straight into scale setting and measuring. */
 export const TestUploadPage = observer(function TestUploadPage() {
@@ -79,6 +80,7 @@ export const TestUploadPage = observer(function TestUploadPage() {
               Load another model
             </Button>
           )}
+          {workspace.step !== 'upload' && <SettingsMenu />}
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">

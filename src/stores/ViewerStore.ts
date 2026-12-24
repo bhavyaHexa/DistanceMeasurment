@@ -1,7 +1,30 @@
 import { makeAutoObservable, observableRef } from 'mobx';
 import type { Vec3 } from '@/types/geometry';
-import type { DragTarget, RenderMode, ViewTool } from '@/types/workspace';
+import type { DragTarget, RenderMode, ViewTool, ZoomStyle } from '@/types/workspace';
 import type { RootStore } from './RootStore';
+
+const ZOOM_STYLE_KEY = 'zoomStyle';
+
+function readSetting(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSetting(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable (private mode): the choice lasts for this visit only.
+  }
+}
+
+/** The saved zoom style, CAD unless the user picked Web before. */
+function savedZoomStyle(): ZoomStyle {
+  return readSetting(ZOOM_STYLE_KEY) === 'web' ? 'web' : 'cad';
+}
 
 interface ActiveDrag {
   target: DragTarget;
@@ -15,6 +38,8 @@ export class ViewerStore {
   snapToEdges = true;
   /** Textured (photo texture), shaded (plain grey, like a CAD model) or wireframe (grey with the mesh's edges on top). */
   renderMode: RenderMode = 'textured';
+  /** A preference of the user's, not of the project: kept in the browser and not reset between projects. */
+  zoomStyle: ZoomStyle = savedZoomStyle();
   /** Incremented to ask the camera to frame the model. */
   fitRequest = 0;
   /** Where the next click would land, shown as a snap ring while placing points. */
@@ -57,6 +82,16 @@ export class ViewerStore {
 
   setRenderMode(mode: RenderMode) {
     this.renderMode = mode;
+  }
+
+  /** Whether wheel up zooms in. Web: yes. CAD: no, as in SolidWorks (wheel up zooms out, down zooms in). */
+  get wheelUpZoomsIn(): boolean {
+    return this.zoomStyle === 'web';
+  }
+
+  setZoomStyle(style: ZoomStyle) {
+    this.zoomStyle = style;
+    writeSetting(ZOOM_STYLE_KEY, style);
   }
 
   /** Textured → shaded → wireframe → textured (the T key). */

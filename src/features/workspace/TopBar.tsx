@@ -9,6 +9,7 @@ import { useStores } from '@/hooks/useStores';
 import { UNITS } from '@/utils/units';
 import { PROJECTS_PATH } from '@/app/routes';
 import { SaveStatus } from './SaveStatus';
+import { SettingsMenu } from './SettingsMenu';
 import { StepIndicator } from './StepIndicator';
 import { STEPS } from './steps';
 
@@ -59,6 +60,7 @@ export const TopBar = observer(function TopBar() {
             ]}
           />
         )}
+        {workspace.step !== 'upload' && <SettingsMenu />}
         <Button
           size="sm"
           variant={project.hasUnsavedChanges ? 'primary' : 'secondary'}

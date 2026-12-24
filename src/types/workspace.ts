@@ -7,6 +7,12 @@ export type ViewTool = 'rotate' | 'pan';
 /** How the model is drawn: its photo texture, plain grey shading, or grey shading with its mesh edges drawn over it. */
 export type RenderMode = 'textured' | 'shaded' | 'wireframe';
 
+/**
+ * How the mouse wheel zooms. `web`: toward the centre of the view, gliding smoothly, wheel up zooms in.
+ * `cad`: toward the pointer, stopping at once, wheel up zooms out (as in SolidWorks).
+ */
+export type ZoomStyle = 'web' | 'cad';
+
 export type UploadPhase = 'idle' | 'preparing' | 'uploading' | 'converting';
 
 /**
