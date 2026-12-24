@@ -28,7 +28,7 @@ export const SettingsMenu = observer(function SettingsMenu() {
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
-  const current = STYLES.find((s) => s.style === viewer.zoomStyle) ?? STYLES[1];
+  const current = STYLES.find((s) => s.style === viewer.zoomStyle) ?? STYLES[0];
 
   return (
     <div ref={ref} className="relative">

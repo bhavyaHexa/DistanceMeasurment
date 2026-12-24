@@ -3,29 +3,6 @@ import type { Vec3 } from '@/types/geometry';
 import type { DragTarget, RenderMode, ViewTool, ZoomStyle } from '@/types/workspace';
 import type { RootStore } from './RootStore';
 
-const ZOOM_STYLE_KEY = 'zoomStyle';
-
-function readSetting(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeSetting(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage unavailable (private mode): the choice lasts for this visit only.
-  }
-}
-
-/** The saved zoom style, CAD unless the user picked Web before. */
-function savedZoomStyle(): ZoomStyle {
-  return readSetting(ZOOM_STYLE_KEY) === 'web' ? 'web' : 'cad';
-}
-
 interface ActiveDrag {
   target: DragTarget;
   start: Vec3;
@@ -38,8 +15,8 @@ export class ViewerStore {
   snapToEdges = true;
   /** Textured (photo texture), shaded (plain grey, like a CAD model) or wireframe (grey with the mesh's edges on top). */
   renderMode: RenderMode = 'textured';
-  /** A preference of the user's, not of the project: kept in the browser and not reset between projects. */
-  zoomStyle: ZoomStyle = savedZoomStyle();
+  /** Mouse zoom style. Every project opens with Web; CAD lasts until another project is opened. */
+  zoomStyle: ZoomStyle = 'web';
   /** Incremented to ask the camera to frame the model. */
   fitRequest = 0;
   /** Where the next click would land, shown as a snap ring while placing points. */
@@ -91,7 +68,6 @@ export class ViewerStore {
 
   setZoomStyle(style: ZoomStyle) {
     this.zoomStyle = style;
-    writeSetting(ZOOM_STYLE_KEY, style);
   }
 
   /** Textured → shaded → wireframe → textured (the T key). */
@@ -133,6 +109,7 @@ export class ViewerStore {
     this.viewTool = 'rotate';
     this.snapToEdges = true;
     this.renderMode = 'textured';
+    this.zoomStyle = 'web';
     this.hoverPoint = null;
     this.drag = null;
     this.root.selection.reset();
