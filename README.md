@@ -25,7 +25,7 @@ npm run dev
    - **Upload** — upload an MP4, MOV, AVI, WMV, MPG or MPEG video (up to 300 MB). The workspace shows
      upload progress, then the backend's processing stage and percentage while it creates the 3D model.
      Processing can take several minutes; progress resumes when the project is reopened.
-   - **Set scale** — click points A and B and enter their real vertical distance.
+   - **Calibration** — click points A and B and enter their real vertical distance.
    - **Measure** — add measurements, choose straight-line or ΔX/ΔY/ΔZ, export CSV, and save.
 
 ## Project structure
@@ -37,7 +37,7 @@ src/
   features/     One folder per screen area
     projects/     Projects page and New project dialog
     workspace/    Workspace page, top bar, step indicator, upload panel, viewport controls
-    calibration/  Set scale panel
+    calibration/  Calibration panel
     measurements/ Measurement list panel
     scene/        three.js scene: canvas, model, markers, lines, labels (+ hooks/)
   hooks/        Shared React hooks (stores access, shortcuts, file drop, unsaved-changes guard, …)

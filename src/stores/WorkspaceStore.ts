@@ -57,7 +57,7 @@ export class WorkspaceStore {
       if (calibration.nextPoint === 'a') return { text: 'Click the model to place point A', tone: 'calibration' };
       if (calibration.nextPoint === 'b') return { text: 'Click the model to place point B', tone: 'calibration' };
       const name = calibrationMode(calibration.draftMode).name;
-      return { text: `Choose how to scale, enter the real ${name} distance between A and B, then apply`, tone: 'success' };
+      return { text: `Choose how to calibrate, enter the real ${name} distance between A and B, then apply`, tone: 'success' };
     }
 
     if (this.step === 'measure') {
@@ -109,7 +109,7 @@ export class WorkspaceStore {
     if (this.root.calibration.isCalibrated) this.mode = 'measure';
   }
 
-  /** Leaves the Set scale step without changing the scale in use. */
+  /** Leaves the Calibration step without changing the scale in use. */
   cancelCalibration() {
     this.root.calibration.beginEdit();
     this.mode = 'measure';

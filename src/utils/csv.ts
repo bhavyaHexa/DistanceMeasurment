@@ -28,7 +28,7 @@ export function buildMeasurementsCsv({
 
   const lines: string[] = [];
   if (calibration) {
-    lines.push(`"Scaling Ratio:",${calibration.length},${quote(calibration.unit)}`, '');
+    lines.push(`"Calibration Ratio:",${calibration.length},${quote(calibration.unit)}`, '');
   }
   lines.push(HEADER);
 

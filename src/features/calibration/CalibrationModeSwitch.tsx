@@ -12,7 +12,7 @@ export const CalibrationModeSwitch = observer(function CalibrationModeSwitch() {
 
   return (
     <Select
-      label="Scale by"
+      label="Calibrate by"
       className="flex-col items-stretch gap-1.5"
       value={current.title}
       options={TITLES}

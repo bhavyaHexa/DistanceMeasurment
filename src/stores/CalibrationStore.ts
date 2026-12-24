@@ -11,7 +11,7 @@ const EMPTY_POINTS: CalibrationPoints = { a: null, b: null };
 /**
  * Scale calibration: two points on the model plus a real-world length for one chosen measure
  * (direct distance, or the ΔX / ΔY / ΔZ component between them).
- * `applied` is the scale in use; `draft` is what the user is editing in the Set scale step.
+ * `applied` is the scale in use; `draft` is what the user is editing in the Calibration step.
  */
 export class CalibrationStore {
   applied: CalibrationPoints = EMPTY_POINTS;

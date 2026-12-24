@@ -20,7 +20,7 @@ export const CalibrationPanel = observer(function CalibrationPanel() {
       }}
     >
       <PanelHeader
-        title="Set scale"
+        title="Calibration"
         description="Click two points whose real distance you know, then choose whether it is the absolute, horizontal, vertical or depth distance."
       />
 
@@ -49,7 +49,7 @@ export const CalibrationPanel = observer(function CalibrationPanel() {
           </Button>
         )}
         <Button type="submit" size="lg" variant="primary" className="flex-1" disabled={!calibration.canApply}>
-          Apply scale
+          Apply calibration
         </Button>
       </div>
     </form>
