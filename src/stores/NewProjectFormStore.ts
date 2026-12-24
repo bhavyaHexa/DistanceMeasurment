@@ -1,6 +1,5 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 import { errorMessage } from '@/services/http';
-import { runsApi } from '@/services/runsApi';
 import type { RootStore } from './RootStore';
 import { LISTED_STATUSES } from './ProjectsListStore';
 
@@ -80,7 +79,7 @@ export class NewProjectFormStore {
   private async isNameTaken(name: string): Promise<boolean> {
     const key = name.toLowerCase();
     const results = await Promise.all(
-      LISTED_STATUSES.map((status) => runsApi.list({ status, project_name: name, limit: NAME_CHECK_LIMIT })),
+      LISTED_STATUSES.map((status) => this.root.api.list({ status, project_name: name, limit: NAME_CHECK_LIMIT })),
     );
     return results.some((result) =>
       result.items.some((item) => item.project_name.trim().toLowerCase() === key),

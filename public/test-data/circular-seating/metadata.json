@@ -1,0 +1,17 @@
+{
+  "projectName": "Circular Seating",
+  "savedAt": "2026-12-20T23:00:36Z",
+  "displayUnit": "in",
+  "measurementData": {
+    "version": 2,
+    "calibration": {
+      "calA": null,
+      "calB": null,
+      "calLength": null,
+      "calUnit": "in",
+      "calMode": "y"
+    },
+    "measurements": [],
+    "nextColorIndex": 0
+  }
+}

@@ -53,10 +53,12 @@ const liveApi = {
   },
 };
 
+export type RunsApi = typeof liveApi;
+
 /**
  * `npm run dev:mock` (Vite mode "mock") serves everything from static data in /public/mock, so the app
  * works without the backend. Every other mode talks to the real API.
  */
 export const USE_MOCK_API = import.meta.env.MODE === 'mock';
 
-export const runsApi: typeof liveApi = USE_MOCK_API ? mockBackend : liveApi;
+export const runsApi: RunsApi = USE_MOCK_API ? mockBackend : liveApi;

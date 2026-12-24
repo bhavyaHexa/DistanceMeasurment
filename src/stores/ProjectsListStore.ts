@@ -1,7 +1,7 @@
 import { makeAutoObservable, observableShallow, runInAction } from 'mobx';
 import { errorMessage } from '@/services/http';
-import { runsApi } from '@/services/runsApi';
 import type { RunStatus, RunSummary } from '@/types/api';
+import type { RootStore } from './RootStore';
 
 const PAGE_SIZE = 20;
 const API_PAGE_SIZE = 100;
@@ -35,10 +35,13 @@ export class ProjectsListStore {
   private requestId = 0;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor() {
-    makeAutoObservable<this, 'requestId' | 'searchTimer'>(
+  private readonly root: RootStore;
+
+  constructor(root: RootStore) {
+    this.root = root;
+    makeAutoObservable<this, 'root' | 'requestId' | 'searchTimer'>(
       this,
-      { items: observableShallow, requestId: false, searchTimer: false },
+      { root: false, items: observableShallow, requestId: false, searchTimer: false },
       { autoBind: true },
     );
   }
@@ -102,7 +105,7 @@ export class ProjectsListStore {
         statuses.map(async (status) => {
           const pages = await Promise.all(
             offsets.map((offset) =>
-              runsApi.list({
+              this.root.api.list({
                 status,
                 project_name: this.search.trim() || undefined,
                 limit: Math.min(API_PAGE_SIZE, requiredCount - offset),

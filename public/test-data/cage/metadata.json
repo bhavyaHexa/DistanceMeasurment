@@ -1,0 +1,17 @@
+{
+  "projectName": "Cage",
+  "savedAt": "2026-12-20T21:34:14Z",
+  "displayUnit": "in",
+  "measurementData": {
+    "version": 2,
+    "calibration": {
+      "calA": null,
+      "calB": null,
+      "calLength": null,
+      "calUnit": "in",
+      "calMode": "y"
+    },
+    "measurements": [],
+    "nextColorIndex": 0
+  }
+}

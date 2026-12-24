@@ -1,6 +1,5 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 import { ApiError, errorMessage, isAbortError } from '@/services/http';
-import { runsApi } from '@/services/runsApi';
 import type { Health, RunDetail, RunStatus, VideoStatus } from '@/types/api';
 import { SAVE_VERSION, type SavedMeasurementData } from '@/types/projectFile';
 import { downloadBlob, downloadFromUrl, toFileStem } from '@/utils/download';
@@ -176,7 +175,7 @@ export class ProjectStore {
     this.isLoadingVideo = true;
     this.videoError = null;
     try {
-      const run = await runsApi.get(runId);
+      const run = await this.root.api.get(runId);
       runInAction(() => {
         if (this.runId === runId) this.applyVideoDetails(run);
       });
@@ -199,7 +198,7 @@ export class ProjectStore {
     if (this.healthRequest) return this.healthRequest;
     this.isCheckingHealth = true;
     this.captureMessage = null;
-    const request = runsApi
+    const request = this.root.api
       .health()
       .then(({ capture }: Health) => {
         runInAction(() => {
@@ -255,7 +254,7 @@ export class ProjectStore {
 
   /** Creates an empty project and returns its run id. */
   async create(name: string): Promise<string> {
-    const run = await runsApi.create(name);
+    const run = await this.root.api.create(name);
     runInAction(() => {
       this.close();
       this.runId = run.run_id;
@@ -280,16 +279,16 @@ export class ProjectStore {
     }
 
     try {
-      let run = await runsApi.get(runId);
+      let run = await this.root.api.get(runId);
       let saved = null;
       if (run.json_url) {
         try {
-          saved = parseProjectFile(await runsApi.fetchProjectFile(run.json_url));
+          saved = parseProjectFile(await this.root.api.fetchProjectFile(run.json_url));
         } catch (error) {
           if (!(error instanceof ApiError) || error.status !== 403) throw error;
-          run = await runsApi.get(runId);
+          run = await this.root.api.get(runId);
           if (!run.json_url) throw error;
-          saved = parseProjectFile(await runsApi.fetchProjectFile(run.json_url));
+          saved = parseProjectFile(await this.root.api.fetchProjectFile(run.json_url));
         }
       }
       if (token !== this.openCount) return;
@@ -372,7 +371,7 @@ export class ProjectStore {
     this.saveError = null;
 
     try {
-      const response = await runsApi.save(runId, file);
+      const response = await this.root.api.save(runId, file);
       runInAction(() => {
         this.status = response.status;
         this.savedSnapshot = snapshot;
@@ -441,7 +440,7 @@ export class ProjectStore {
     this.uploadError = null;
 
     try {
-      const result = await runsApi.uploadVideo(runId, video, {
+      const result = await this.root.api.uploadVideo(runId, video, {
         signal: abort.signal,
         onUploadProgress: (percent) =>
           runInAction(() => {
@@ -488,7 +487,7 @@ export class ProjectStore {
     try {
       while (!abort.signal.aborted && this.runId === runId) {
         try {
-          const run = await runsApi.get(runId, abort.signal);
+          const run = await this.root.api.get(runId, abort.signal);
           if (abort.signal.aborted || this.runId !== runId) return;
           failures = 0;
           runInAction(() => this.applyRunDetails(run));

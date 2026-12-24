@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { SELECTION_ENABLED } from '@/config/features';
 import { useStores } from '@/hooks/useStores';
-import { PROJECTS_PATH } from '@/app/routes';
 import { CalibrationPanel } from '@/features/calibration/CalibrationPanel';
 import { MeasurementPanel } from '@/features/measurements/MeasurementPanel';
 import { SceneCanvas } from '@/features/scene/SceneCanvas';
@@ -15,7 +14,7 @@ import { VideoPreview } from './VideoPreview';
 import { ViewportControls } from './ViewportControls';
 
 export const WorkspacePage = observer(function WorkspacePage() {
-  const { project, workspace } = useStores();
+  const { project, workspace, projectsPath } = useStores();
   useWorkspacePage();
 
   if (project.openError) {
@@ -23,7 +22,7 @@ export const WorkspacePage = observer(function WorkspacePage() {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <h1 className="text-lg font-semibold">Couldn't open this project</h1>
         <p className="max-w-sm text-sm text-gray-600">{project.openError}</p>
-        <Link to={PROJECTS_PATH} className={buttonClasses('secondary')}>
+        <Link to={projectsPath} className={buttonClasses('secondary')}>
           Back to projects
         </Link>
       </div>

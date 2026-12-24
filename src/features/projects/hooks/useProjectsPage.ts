@@ -7,7 +7,7 @@ const REFRESH_INTERVAL_MS = 5000;
 
 /** Loads the project list on mount and returns the action that creates a project and opens it. */
 export function useProjectsPage() {
-  const { projects, newProject, project } = useStores();
+  const { projects, newProject, project, projectsPath } = useStores();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function useProjectsPage() {
 
   const createProject = async () => {
     const runId = await newProject.submit();
-    if (runId) navigate(projectPath(runId));
+    if (runId) navigate(projectPath(runId, projectsPath));
   };
 
   return { createProject };

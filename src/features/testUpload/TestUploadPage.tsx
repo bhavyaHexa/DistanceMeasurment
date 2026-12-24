@@ -2,7 +2,6 @@ import { useGLTF } from '@react-three/drei';
 import { observer } from 'mobx-react-lite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { PROJECTS_PATH } from '@/app/routes';
 import { LogoMark } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
@@ -18,7 +17,7 @@ import { SettingsMenu } from '@/features/workspace/SettingsMenu';
 
 /** Standalone page: pick a local GLB and go straight into scale setting and measuring. */
 export const TestUploadPage = observer(function TestUploadPage() {
-  const { model, calibration, measurements, viewer, workspace, history } = useStores();
+  const { model, calibration, measurements, viewer, workspace, history, projectsPath } = useStores();
   const [fileError, setFileError] = useState<string | null>(null);
   const blobUrl = useRef<string | null>(null);
   useKeyboardShortcuts();
@@ -60,7 +59,7 @@ export const TestUploadPage = observer(function TestUploadPage() {
     <div className="flex h-dvh flex-col">
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-2.5 sm:px-5">
         <div className="flex items-center gap-2.5 text-sm">
-          <Link to={PROJECTS_PATH} aria-label="All projects">
+          <Link to={projectsPath} aria-label="All projects">
             <LogoMark />
           </Link>
           <span className="font-semibold text-gray-900">Test upload</span>

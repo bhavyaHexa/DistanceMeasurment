@@ -15,7 +15,7 @@ const COLUMN = 'px-5 py-3 text-left text-xs font-medium text-gray-600';
 const CELL = 'px-5 py-3.5 text-sm whitespace-nowrap text-gray-700';
 
 export const ProjectsTable = observer(function ProjectsTable() {
-  const { projects, newProject, project } = useStores();
+  const { projects, newProject, project, projectsPath, isTestData } = useStores();
 
   if (projects.error) {
     return (
@@ -38,9 +38,11 @@ export const ProjectsTable = observer(function ProjectsTable() {
     }
     return (
       <StateCard title="No projects yet" text="Create a project and upload a video to start measuring.">
-        <Button variant="primary" icon={Plus} onClick={newProject.open}>
-          New project
-        </Button>
+        {!isTestData && (
+          <Button variant="primary" icon={Plus} onClick={newProject.open}>
+            New project
+          </Button>
+        )}
       </StateCard>
     );
   }
@@ -72,7 +74,7 @@ export const ProjectsTable = observer(function ProjectsTable() {
             {projects.items.map((run) => (
               <tr key={run.run_id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                 <td className={`${CELL} font-medium text-gray-900`}>
-                  <Link to={projectPath(run.run_id)} className="flex items-center gap-3">
+                  <Link to={projectPath(run.run_id, projectsPath)} className="flex items-center gap-3">
                     <span className="flex size-8 items-center justify-center rounded-lg bg-gray-100">
                       <Box aria-hidden className="size-4 text-gray-600" />
                     </span>
@@ -85,7 +87,7 @@ export const ProjectsTable = observer(function ProjectsTable() {
                 <td className={CELL}>{formatDateTime(run.saved_at)}</td>
                 <td className={`${CELL} text-gray-600`}>{formatDateTime(run.created_at)}</td>
                 <td className={`${CELL} text-right`}>
-                  <Link to={projectPath(run.run_id)} className={buttonClasses('secondary', 'sm')}>
+                  <Link to={projectPath(run.run_id, projectsPath)} className={buttonClasses('secondary', 'sm')}>
                     <FolderOpen aria-hidden className="size-4" />
                     Open
                   </Link>

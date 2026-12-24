@@ -1,5 +1,8 @@
 import { observer } from 'mobx-react-lite';
-import { ChevronDown, Plus, Search } from 'lucide-react';
+import { ChevronDown, Plus, Search, Upload } from 'lucide-react';
+import { Link } from 'react-router';
+import { TEST_UPLOAD_NEW_PATH } from '@/app/routes';
+import { buttonClasses } from '@/components/ui/buttonStyles';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { useStores } from '@/hooks/useStores';
@@ -16,7 +19,7 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
 };
 
 export const ProjectsPage = observer(function ProjectsPage() {
-  const { projects, newProject } = useStores();
+  const { projects, newProject, isTestData } = useStores();
   const { createProject } = useProjectsPage();
 
   return (
@@ -59,9 +62,16 @@ export const ProjectsPage = observer(function ProjectsPage() {
               </select>
               <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500" />
             </div>
-            <Button variant="primary" size="lg" icon={Plus} onClick={newProject.open}>
-              New project
-            </Button>
+            {isTestData ? (
+              <Link to={TEST_UPLOAD_NEW_PATH} className={buttonClasses('primary', 'lg')}>
+                <Upload aria-hidden className="size-4" />
+                Test upload
+              </Link>
+            ) : (
+              <Button variant="primary" size="lg" icon={Plus} onClick={newProject.open}>
+                New project
+              </Button>
+            )}
           </div>
         </div>
 
