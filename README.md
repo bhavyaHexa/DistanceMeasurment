@@ -1,4 +1,4 @@
-# Distance Measure
+# CAA Measurement Engine
 
 Measure real-world distances on photogrammetry models. Upload a video, set the scale from two
 points with a known vertical distance, then place measurements on the 3D model and save them.

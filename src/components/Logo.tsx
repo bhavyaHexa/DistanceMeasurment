@@ -12,7 +12,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark />
-      <span className="text-[15px] font-semibold text-gray-900">Distance Measure</span>
+      <span className="text-[15px] font-semibold text-gray-900">CAA Measurement Engine</span>
     </span>
   );
 }
