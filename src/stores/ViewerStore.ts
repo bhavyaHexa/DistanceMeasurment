@@ -81,6 +81,10 @@ export class ViewerStore {
   }
 
   setHoverPoint(point: Vec3 | null) {
+    // Picks run every frame the cursor moves; an unchanged point must not notify observers.
+    const current = this.hoverPoint;
+    if (point === current) return;
+    if (point && current && point[0] === current[0] && point[1] === current[1] && point[2] === current[2]) return;
     this.hoverPoint = point;
   }
 

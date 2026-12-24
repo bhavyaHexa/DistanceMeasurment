@@ -46,6 +46,8 @@ export class SelectionStore {
   }
 
   setHover(entity: SceneEntity | null) {
+    // Picks run every frame the cursor moves; the same entity again must not notify observers.
+    if (entity === this.hover || (entity && this.hover && entityKey(entity) === entityKey(this.hover))) return;
     this.hover = entity;
   }
 

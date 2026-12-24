@@ -20,7 +20,8 @@ export const SelectionHighlights = observer(function SelectionHighlights() {
       {selection.selected.map((entity) => (
         <group key={entityKey(entity)}>{entityShape(entity, 'selected')}</group>
       ))}
-      {preview && <group>{entityShape(preview, 'hover')}</group>}
+      {/* A hovered point is the shared snap dot (SceneOverlay), which follows the cursor without re-rendering. */}
+      {preview && preview.kind !== 'point' && <group>{entityShape(preview, 'hover')}</group>}
     </group>
   );
 });
@@ -31,11 +32,7 @@ function entityShape(entity: SceneEntity, variant: Variant) {
     case 'point':
       return (
         <Html position={entity.point} center style={HTML_PASS_THROUGH} zIndexRange={[110, 0]}>
-          {variant === 'hover' ? (
-            <span className="block size-2.5 rounded-full border-[1.5px] border-white bg-blue-600 shadow" />
-          ) : (
-            <span className="block size-3 rounded-full border-[1.5px] border-white bg-orange-500 shadow" />
-          )}
+          <span className="block size-3 rounded-full border-[1.5px] border-white bg-orange-500 shadow" />
         </Html>
       );
     case 'edge':

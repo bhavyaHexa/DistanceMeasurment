@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
+import { buildBoundsTree } from './bvh';
 
 export type SnapKind = 'vertex' | 'edge' | 'surface';
 
@@ -24,6 +25,8 @@ const TIE_PX = 1.5;
 const FEATURE_ANGLE_DEG = 20;
 
 const _raycaster = new THREE.Raycaster();
+// Only the nearest hit is ever used: with a bounds tree this stops at it instead of collecting and sorting all.
+_raycaster.firstHitOnly = true;
 const _ndc = new THREE.Vector2();
 const _projected = new THREE.Vector3();
 const _instanceMatrix = new THREE.Matrix4();
@@ -50,11 +53,14 @@ function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
 }
 
 /**
- * Builds the snap data up front. Finding feature edges walks every triangle of the mesh, which
- * stalls the page for a moment if it first happens while the user is moving the cursor.
+ * Builds the snap data up front: the raycast bounds trees and the feature edges. Both walk every
+ * triangle of the mesh, which stalls the page for a moment if it first happens while the user is
+ * moving the cursor.
  */
 export function warmSnapCache(root: THREE.Object3D) {
-  for (const mesh of meshesOf(root)) featuresOf(mesh.geometry);
+  const meshes = meshesOf(root);
+  buildBoundsTree(meshes);
+  for (const mesh of meshes) featuresOf(mesh.geometry);
 }
 
 interface Candidate {

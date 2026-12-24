@@ -4,6 +4,7 @@ import type { SceneEntity, SelectionFilter } from '@/types/selection';
 import { findEdge, findFace, findSnap } from './snap';
 
 const raycaster = new THREE.Raycaster();
+raycaster.firstHitOnly = true;
 const ndc = new THREE.Vector2();
 
 /**
