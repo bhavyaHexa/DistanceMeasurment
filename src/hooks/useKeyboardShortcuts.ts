@@ -49,7 +49,7 @@ export function useKeyboardShortcuts() {
           break;
         case 't':
         case 'T':
-          viewer.toggleTexture();
+          viewer.cycleRenderMode();
           break;
         case 'v':
         case 'V':

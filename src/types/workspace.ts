@@ -4,6 +4,9 @@ export type Step = 'upload' | 'calibrate' | 'measure';
 
 export type ViewTool = 'rotate' | 'pan';
 
+/** How the model is drawn: its photo texture, plain grey shading, or grey shading with its mesh edges drawn over it. */
+export type RenderMode = 'textured' | 'shaded' | 'wireframe';
+
 export type UploadPhase = 'idle' | 'preparing' | 'uploading' | 'converting';
 
 /**

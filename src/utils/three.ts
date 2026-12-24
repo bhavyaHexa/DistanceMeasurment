@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
+import type { RenderMode } from '@/types/workspace';
 
 /**
  * Maps a point saved while `object` was left unrotated onto the same spot of the model once it is
@@ -69,21 +70,22 @@ const CLAY_FLAT = new THREE.MeshMatcapMaterial({ color: CLAY_COLOR, side: THREE.
 const ORIGINAL_MATERIAL = 'originalMaterial';
 
 /**
- * Shows `root` with its own textured materials, or swaps every mesh to plain grey. The originals
- * are kept on each mesh's userData, so toggling back restores them untouched.
+ * Shows `root` with its own textured materials or in plain grey (also under the wireframe, whose edges
+ * are drawn by WireframeOverlay). The originals are kept on each mesh's userData, so switching back to
+ * textured restores them untouched.
  */
-export function setTextured(root: THREE.Object3D, textured: boolean) {
+export function setRenderMode(root: THREE.Object3D, mode: RenderMode) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
     const original = mesh.userData[ORIGINAL_MATERIAL] as THREE.Mesh['material'] | undefined;
-    if (textured) {
+    if (mode === 'textured') {
       if (original) mesh.material = original;
       delete mesh.userData[ORIGINAL_MATERIAL];
-    } else if (!original) {
-      mesh.userData[ORIGINAL_MATERIAL] = mesh.material;
-      mesh.material = mesh.geometry.hasAttribute('normal') ? CLAY_SMOOTH : CLAY_FLAT;
+      return;
     }
+    if (!original) mesh.userData[ORIGINAL_MATERIAL] = mesh.material;
+    mesh.material = mesh.geometry.hasAttribute('normal') ? CLAY_SMOOTH : CLAY_FLAT;
   });
 }
 

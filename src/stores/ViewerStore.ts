@@ -1,6 +1,6 @@
 import { makeAutoObservable, observableRef } from 'mobx';
 import type { Vec3 } from '@/types/geometry';
-import type { DragTarget, ViewTool } from '@/types/workspace';
+import type { DragTarget, RenderMode, ViewTool } from '@/types/workspace';
 import type { RootStore } from './RootStore';
 
 interface ActiveDrag {
@@ -13,8 +13,8 @@ interface ActiveDrag {
 export class ViewerStore {
   viewTool: ViewTool = 'rotate';
   snapToEdges = true;
-  /** False shows the model in plain grey, like a CAD model, instead of its photo texture. */
-  showTexture = true;
+  /** Textured (photo texture), shaded (plain grey, like a CAD model) or wireframe (grey with the mesh's edges on top). */
+  renderMode: RenderMode = 'textured';
   /** Incremented to ask the camera to frame the model. */
   fitRequest = 0;
   /** Where the next click would land, shown as a snap ring while placing points. */
@@ -55,8 +55,14 @@ export class ViewerStore {
     this.viewTool = tool;
   }
 
-  toggleTexture() {
-    this.showTexture = !this.showTexture;
+  setRenderMode(mode: RenderMode) {
+    this.renderMode = mode;
+  }
+
+  /** Textured → shaded → wireframe → textured (the T key). */
+  cycleRenderMode() {
+    const order: RenderMode[] = ['textured', 'shaded', 'wireframe'];
+    this.renderMode = order[(order.indexOf(this.renderMode) + 1) % order.length];
   }
 
   requestFit() {
@@ -91,7 +97,7 @@ export class ViewerStore {
   reset() {
     this.viewTool = 'rotate';
     this.snapToEdges = true;
-    this.showTexture = true;
+    this.renderMode = 'textured';
     this.hoverPoint = null;
     this.drag = null;
     this.root.selection.reset();
