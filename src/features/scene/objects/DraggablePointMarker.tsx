@@ -1,5 +1,6 @@
 import { Html } from '@react-three/drei';
 import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, CSSProperties } from 'react';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
 import { cn } from '@/utils/cn';
@@ -21,10 +22,17 @@ interface DraggablePointMarkerProps {
   compact?: boolean;
   /** Tooltip. */
   title?: string;
+  /**
+   * Icon that replaces the label while the pointer is over the marker (e.g. a crosshair). The disc behind it
+   * disappears too, so the surface under the point stays visible.
+   */
+  hoverIcon?: ComponentType<{ className?: string }>;
 }
 
-export function DraggablePointMarker({ target, position, color, label, icon: Icon, square, hollow, compact, title }: DraggablePointMarkerProps) {
+export function DraggablePointMarker({ target, position, color, label, icon: Icon, square, hollow, compact, title, hoverIcon: HoverIcon }: DraggablePointMarkerProps) {
   const onPointerDown = usePointDrag(target, position);
+  // The colour goes through a CSS variable so hover classes can drop the disc (inline styles would win over them).
+  const bareOnHover = !!HoverIcon && !Icon && !hollow;
 
   return (
     <Html position={position} center zIndexRange={hollow ? [96, 0] : [100, 0]}>
@@ -35,16 +43,38 @@ export function DraggablePointMarker({ target, position, color, label, icon: Ico
         onPointerDown={onPointerDown}
         onDragStart={(event) => event.preventDefault()}
         className={cn(
-          'flex cursor-grab items-center justify-center font-semibold shadow-md',
+          'group flex cursor-grab items-center justify-center font-semibold shadow-md',
           compact ? 'border-2 text-[10px]' : 'border-[3px] text-[11px]',
           'transition-transform select-none hover:scale-125 active:cursor-grabbing',
           square ? 'rounded-md' : 'rounded-full',
           label || Icon ? (compact ? 'size-5' : 'size-6') : compact ? 'size-3.5' : 'size-4',
           hollow ? 'bg-white' : 'border-white text-white',
+          bareOnHover &&
+            'bg-(--marker) hover:scale-100 hover:border-transparent hover:bg-transparent hover:text-(--marker) hover:shadow-none',
         )}
-        style={hollow ? { borderColor: color, color } : { background: color }}
+        style={
+          hollow
+            ? { borderColor: color, color }
+            : bareOnHover
+              ? ({ '--marker': color } as CSSProperties)
+              : { background: color }
+        }
       >
-        {Icon ? <Icon aria-hidden className={compact ? 'size-3' : 'size-3.5'} /> : label}
+        {Icon ? (
+          <Icon aria-hidden className={compact ? 'size-3' : 'size-3.5'} />
+        ) : HoverIcon ? (
+          <>
+            <span className="group-hover:hidden">{label}</span>
+            <HoverIcon
+              className={cn(
+                'hidden shrink-0 group-hover:block',
+                bareOnHover ? (compact ? 'size-6' : 'size-8') : compact ? 'size-3' : 'size-3.5',
+              )}
+            />
+          </>
+        ) : (
+          label
+        )}
       </span>
     </Html>
   );
