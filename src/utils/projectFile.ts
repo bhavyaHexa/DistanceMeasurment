@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/types/geometry';
-import type { MeasureMode, PlaneSize, SliceCut, SliceResult, SliceStatus, Unit } from '@/types/measurement';
+import type { CircleFit, MeasureMode, PlaneSize, SliceCut, SliceResult, SliceStatus, Unit } from '@/types/measurement';
 import {
   SAVE_VERSION,
   type ProjectFile,
@@ -7,6 +7,7 @@ import {
   type SavedMeasurement,
   type SavedMeasurementData,
 } from '@/types/projectFile';
+import { circleThrough } from './circle';
 import { makeId } from './ids';
 import { UNITS } from './units';
 
@@ -91,11 +92,20 @@ function parseSlice(raw: unknown, a: Vec3 | null, b: Vec3 | null): SliceCut | nu
   };
 }
 
+/** A saved circle's fit points, or null if they are unusable (the measurement then opens as a plain line). */
+function parseCircle(raw: unknown): CircleFit | null {
+  if (!isObject(raw)) return null;
+  const points = asVec3List(raw.points);
+  if (!points || points.length !== 3 || !circleThrough(points)) return null;
+  return { points };
+}
+
 function parseMeasurement(raw: unknown): SavedMeasurement | null {
   if (!isObject(raw)) return null;
   const slice = raw.kind === 'slice' ? parseSlice(raw.slice, asVec3(raw.a), asVec3(raw.b)) : null;
+  const circle = raw.kind === 'circle' ? parseCircle(raw.circle) : null;
   return {
-    ...(slice ? { kind: 'slice' as const, slice } : {}),
+    ...(slice ? { kind: 'slice' as const, slice } : circle ? { kind: 'circle' as const, circle } : {}),
     id: typeof raw.id === 'string' ? raw.id : makeId(),
     name: typeof raw.name === 'string' ? raw.name : 'Measurement',
     colorIndex: typeof raw.colorIndex === 'number' ? raw.colorIndex : 0,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
+import type { Circle } from './circle';
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -34,6 +35,47 @@ export function nearestOnLine(ray: THREE.Ray, origin: Vec3, direction: Vec3): Ve
 export function rayOnPlane(ray: THREE.Ray, center: Vec3, normal: Vec3): Vec3 | null {
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(...normal), new THREE.Vector3(...center));
   return ray.intersectPlane(plane, new THREE.Vector3())?.toArray() ?? null;
+}
+
+/** A pointer closer than this many pixels to the fitted circle snaps onto it. */
+const CIRCLE_SNAP_PX = 14;
+
+/**
+ * Projects screen position (clientX, clientY) onto the plane through `center` with the given `normal`.
+ * When `snapTo` is given, snaps to the point on that circle in the same direction from `snapTo.center`
+ * if it is within CIRCLE_SNAP_PX pixels of the pointer on screen.
+ */
+export function pointerOnCirclePlane(
+  clientX: number,
+  clientY: number,
+  camera: THREE.Camera,
+  canvas: HTMLElement,
+  center: Vec3,
+  normal: Vec3,
+  snapTo: Circle | null,
+): Vec3 | null {
+  const ray = pointerRay(clientX, clientY, camera, canvas);
+  const point = rayOnPlane(ray, center, normal);
+  if (!point || !snapTo) return point;
+
+  const dx = point[0] - snapTo.center[0];
+  const dy = point[1] - snapTo.center[1];
+  const dz = point[2] - snapTo.center[2];
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist === 0) return point;
+
+  const scale = snapTo.radius / dist;
+  const candidate: Vec3 = [
+    snapTo.center[0] + dx * scale,
+    snapTo.center[1] + dy * scale,
+    snapTo.center[2] + dz * scale,
+  ];
+  const projected = new THREE.Vector3(...candidate).project(camera);
+  if (projected.z <= -1 || projected.z >= 1) return point;
+  const rect = canvas.getBoundingClientRect();
+  const sx = ((projected.x + 1) / 2) * rect.width + rect.left;
+  const sy = ((1 - projected.y) / 2) * rect.height + rect.top;
+  return Math.hypot(clientX - sx, clientY - sy) <= CIRCLE_SNAP_PX ? candidate : point;
 }
 
 /** Outline points nearer than this many pixels to the best one on screen count as tied, so nearness in 3D decides. */

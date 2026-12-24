@@ -62,6 +62,12 @@ export class WorkspaceStore {
 
     if (this.step === 'measure') {
       const placing = measurements.placing;
+      if (placing?.kind === 'circle') {
+        return {
+          text: `Click 3 points on the edge of the circle · ${placing.circle?.points.length ?? 0} of 3 placed`,
+          tone: 'active',
+        };
+      }
       if (placing?.a) {
         return {
           text:
@@ -85,6 +91,12 @@ export class WorkspaceStore {
           text: measurements.isAdjustingPlane(measurements.selected.id)
             ? 'Drag the handles on the plane to move or resize it'
             : 'Drag the start and end points along the cut to choose the length',
+          tone: 'active',
+        };
+      }
+      if (measurements.selected?.kind === 'circle') {
+        return {
+          text: 'Drag the last point to resize the circle',
           tone: 'active',
         };
       }

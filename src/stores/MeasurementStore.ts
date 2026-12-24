@@ -3,6 +3,7 @@ import type { PointEnd, Vec3 } from '@/types/geometry';
 import type { MeasureMode, Measurement, MeasurementKind, PlaneSize, SliceCut, ViewInfo } from '@/types/measurement';
 import type { SavedMeasurement } from '@/types/projectFile';
 import { buildMeasurementsCsv } from '@/utils/csv';
+import { circleThrough, type Circle } from '@/utils/circle';
 import { distance, segmentLength } from '@/utils/geometry';
 import { makeId } from '@/utils/ids';
 import { MEASURE_COLORS } from '@/utils/measureColors';
@@ -66,13 +67,19 @@ export class MeasurementStore {
 
   /**
    * Length of `m` in the display unit. For a line that is the given mode (defaulting to the row's chosen
-   * mode); a slice reports the length of its cut outline, per its Arc/Loop setting.
+   * mode); a slice reports the length of its cut outline, per its Arc/Loop setting; a circle reports `Ø <diameter>`.
    */
   formatValue(m: Measurement, mode: MeasureMode = m.selectedAxis): string {
     const scale = this.root.calibration.metersPerSceneUnit;
     if (!m.a || !m.b || scale === null) return '—';
+    if (m.kind === 'circle') return `Ø ${this.formatScene(2 * distance(m.a, m.b))}`;
     const sceneLength = m.slice ? sliceLength(m.slice) : segmentLength(m.a, m.b, mode);
     return sceneLength === null ? '—' : this.formatScene(sceneLength);
+  }
+
+  /** The circle fitted from a circle measurement's 3 clicked points, or null if not yet fitted. */
+  circleOf(m: Measurement): Circle | null {
+    return m.circle ? circleThrough(m.circle.points) : null;
   }
 
   /** True while `id` is the selected slice and its plane is being adjusted. */
@@ -123,6 +130,11 @@ export class MeasurementStore {
     this.begin('slice');
   }
 
+  /** Adds a circle: click 3 points on the circle. */
+  startNewCircle() {
+    this.begin('circle');
+  }
+
   /** Stops placing; a measurement that never got both points is discarded. */
   cancelPlacing() {
     const placing = this.placing;
@@ -134,6 +146,19 @@ export class MeasurementStore {
   placePoint(point: Vec3, view?: ViewInfo) {
     const placing = this.placing;
     if (!placing) return;
+    if (placing.kind === 'circle' && placing.circle) {
+      const points = [...placing.circle.points, point];
+      if (points.length < 3) {
+        this.update(placing.id, { circle: { points } });
+        return;
+      }
+      const circle = circleThrough(points);
+      // If the 3rd point gives no valid circle, leave it out so the user can pick another.
+      if (!circle) return;
+      this.update(placing.id, { circle: { points }, a: circle.center, b: point });
+      this.finishPlacing(placing.id);
+      return;
+    }
     if (!placing.a) {
       this.update(placing.id, { a: point });
       return;
@@ -156,9 +181,7 @@ export class MeasurementStore {
           }
         : null;
     this.update(placing.id, slice ? { b: point, slice } : { b: point });
-    this.placingId = null;
-    this.selectedId = placing.id;
-    this.root.history.push(() => this.removeWithoutHistory(placing.id));
+    this.finishPlacing(placing.id);
   }
 
   movePoint(id: string, end: PointEnd, point: Vec3) {
@@ -309,6 +332,7 @@ export class MeasurementStore {
       b: m.b && remap(m.b),
       // The saved outline is in the old frame: drop it, and it is cut again once the model is there.
       slice: m.slice && { ...m.slice, viewDir: turn(m.slice.viewDir), start: remap(m.slice.start), end: remap(m.slice.end), result: null },
+      circle: m.circle && { points: m.circle.points.map(remap) },
     }));
   }
 
@@ -331,7 +355,7 @@ export class MeasurementStore {
     return {
       measurements: this.items
         .filter((m) => m.a && m.b)
-        .map(({ id, name, kind, slice, colorIndex, visible, a, b, selectedAxis, createdAt }) => ({
+        .map(({ id, name, kind, slice, circle, colorIndex, visible, a, b, selectedAxis, createdAt }) => ({
           id,
           name,
           colorIndex,
@@ -341,6 +365,7 @@ export class MeasurementStore {
           selectedAxis,
           createdAt,
           ...(kind === 'slice' ? { kind, slice } : {}),
+          ...(kind === 'circle' ? { kind, circle } : {}),
         })),
       nextColorIndex: this.nextColorIndex,
     };
@@ -352,6 +377,7 @@ export class MeasurementStore {
       ...m,
       kind: m.kind ?? 'line',
       slice: m.slice ?? null,
+      circle: m.circle ?? null,
       // Saves made before the mode was stored reported the straight-line length.
       selectedAxis: m.selectedAxis ?? 'euclidean',
       createdAt: m.createdAt ?? Date.now(),
@@ -366,9 +392,12 @@ export class MeasurementStore {
       name:
         kind === 'slice'
           ? `Curve ${this.items.filter((m) => m.kind === 'slice').length + 1}`
-          : `Measurement ${this.items.length + 1}`,
+          : kind === 'circle'
+            ? `Diameter ${this.items.filter((m) => m.kind === 'circle').length + 1}`
+            : `Measurement ${this.items.length + 1}`,
       kind,
       slice: null,
+      circle: kind === 'circle' ? { points: [] } : null,
       a: null,
       b: null,
       colorIndex: this.nextColorIndex,
@@ -380,6 +409,12 @@ export class MeasurementStore {
     this.items.push(measurement);
     this.placingId = measurement.id;
     this.selectedId = null;
+  }
+
+  private finishPlacing(id: string) {
+    this.placingId = null;
+    this.selectedId = id;
+    this.root.history.push(() => this.removeWithoutHistory(id));
   }
 
   private formatScene(sceneLength: number): string {

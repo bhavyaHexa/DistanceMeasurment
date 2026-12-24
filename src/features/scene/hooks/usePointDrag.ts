@@ -3,7 +3,7 @@ import { useThree } from '@react-three/fiber';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
-import { nearestOnLine, nearestOnOutline, pointerRay, rayOnPlane } from '@/utils/planeDrag';
+import { nearestOnLine, nearestOnOutline, pointerOnCirclePlane, pointerRay, rayOnPlane } from '@/utils/planeDrag';
 import { pickModelPoint } from '@/utils/picking';
 
 /**
@@ -37,6 +37,24 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
       const outline = slice?.result?.outline;
       if (!slice || !outline || outline.length < 2) return null;
       return nearestOnOutline(outline, slice[target.end], move.clientX, move.clientY, camera, gl.domElement);
+    }
+    if (target.kind === 'measurement') {
+      const measurement = measurements.items.find((m) => m.id === target.id);
+      if (measurement?.kind === 'circle') {
+        const circle = measurements.circleOf(measurement);
+        if (!circle) return null;
+        // Only the edge point is draggable. It keeps to the circle's plane and locks onto the clicked circle when near.
+        const snapTo = viewer.snapToEdges ? circle : null;
+        return pointerOnCirclePlane(
+          move.clientX,
+          move.clientY,
+          camera,
+          gl.domElement,
+          circle.center,
+          circle.normal,
+          snapTo,
+        );
+      }
     }
     if (!model.scene) return null;
     const snap = viewer.snapToEdges;

@@ -36,14 +36,20 @@ export const MeasurementPanel = observer(function MeasurementPanel() {
           </>
         }
         action={
-          <NewMeasurementMenu onStraight={measurements.startNew} onCurve={measurements.startNewSlice} />
+          <NewMeasurementMenu
+            onStraight={measurements.startNew}
+            onCurve={measurements.startNewSlice}
+            onDiameter={measurements.startNewCircle}
+          />
         }
       />
 
       {measurements.items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-10 text-center">
           <p className="text-sm font-medium">No measurements yet</p>
-          <p className="text-sm text-gray-600">Click New, then choose Straight to measure between two points, or Curve to measure along a curved surface.</p>
+          <p className="text-sm text-gray-600">
+            Click New, then choose Straight to measure between two points, Curve to measure along a curved surface, or Diameter to measure a circle.
+          </p>
         </div>
       ) : (
         <ul className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">

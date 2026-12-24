@@ -10,6 +10,13 @@ import { measureColor } from '@/utils/measureColors';
 import { AxisSwitch } from './AxisSwitch';
 import { SliceControls } from './SliceControls';
 
+function placingPrompt(m: Measurement): string {
+  if (m.kind === 'circle') {
+    return `Click point ${(m.circle?.points.length ?? 0) + 1} of 3 on the circle…`;
+  }
+  return m.a ? 'Click the end point…' : 'Click the start point…';
+}
+
 export const MeasurementRow = observer(function MeasurementRow({ measurement: m }: { measurement: Measurement }) {
   const { measurements } = useStores();
   const color = measureColor(m.colorIndex);
@@ -23,7 +30,7 @@ export const MeasurementRow = observer(function MeasurementRow({ measurement: m 
         <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: color }} />
         <span className="flex flex-1 flex-col">
           <span className="text-sm font-medium">{m.name}</span>
-          <span className="text-xs text-blue-700">{m.a ? 'Click the end point…' : 'Click the start point…'}</span>
+          <span className="text-xs text-blue-700">{placingPrompt(m)}</span>
         </span>
         <Button variant="ghost" size="sm" onClick={measurements.cancelPlacing}>
           Cancel
@@ -82,7 +89,12 @@ export const MeasurementRow = observer(function MeasurementRow({ measurement: m 
           ]}
         />
       </div>
-      {isSelected && (m.kind === 'slice' ? <SliceControls measurement={m} /> : <AxisSwitch measurement={m} />)}
+      {isSelected &&
+        (m.kind === 'slice' ? (
+          <SliceControls measurement={m} />
+        ) : m.kind === 'circle' ? null : (
+          <AxisSwitch measurement={m} />
+        ))}
     </li>
   );
 });

@@ -5,6 +5,7 @@ import type { Axis } from '@/types/geometry';
 import { measuredSegment, midpoint } from '@/utils/geometry';
 import { measureColor } from '@/utils/measureColors';
 import { AxisGuides } from './AxisGuides';
+import { CircleObject } from './CircleObject';
 import { DraggablePointMarker } from './DraggablePointMarker';
 import { PointMarker } from './PointMarker';
 import { SliceObject } from './SliceObject';
@@ -17,6 +18,7 @@ const AXES: readonly Axis[] = ['x', 'y', 'z'];
 export const MeasurementObject = observer(function MeasurementObject({ measurement: m }: { measurement: Measurement }) {
   const { measurements, viewer } = useStores();
   if (m.kind === 'slice') return <SliceObject measurement={m} />;
+  if (m.kind === 'circle') return <CircleObject measurement={m} />;
   if (!m.visible || !m.a) return null;
 
   const color = measureColor(m.colorIndex);

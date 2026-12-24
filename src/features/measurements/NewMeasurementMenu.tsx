@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Ruler, Spline } from 'lucide-react';
+import { ChevronDown, Diameter, Plus, Ruler, Spline } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useDismiss } from '@/hooks/useDismiss';
@@ -6,10 +6,11 @@ import { useDismiss } from '@/hooks/useDismiss';
 interface NewMeasurementMenuProps {
   onStraight: () => void;
   onCurve: () => void;
+  onDiameter: () => void;
 }
 
-/** "New" button that opens a choice between a straight measurement and a curved (slice) one. */
-export function NewMeasurementMenu({ onStraight, onCurve }: NewMeasurementMenuProps) {
+/** "New" button that opens a choice between a curved (slice), straight, or diameter (circle) measurement. */
+export function NewMeasurementMenu({ onStraight, onCurve, onDiameter }: NewMeasurementMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -54,6 +55,15 @@ export function NewMeasurementMenu({ onStraight, onCurve }: NewMeasurementMenuPr
           >
             <Ruler aria-hidden className="size-4" />
             Straight
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => choose(onDiameter)}
+            className="flex h-10 w-full cursor-pointer items-center gap-2.5 px-3 text-left text-sm text-gray-700 hover:bg-gray-50"
+          >
+            <Diameter aria-hidden className="size-4" />
+            Diameter
           </button>
         </div>
       )}

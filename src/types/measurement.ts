@@ -5,7 +5,12 @@ export type Unit = 'mm' | 'cm' | 'm' | 'in' | 'ft';
 /** Which length of a measurement is reported: the straight line, or one axis component. */
 export type MeasureMode = 'euclidean' | Axis;
 
-export type MeasurementKind = 'line' | 'slice';
+export type MeasurementKind = 'line' | 'slice' | 'circle';
+
+/** The points clicked to find a circle; three once it is known. */
+export interface CircleFit {
+  points: Vec3[];
+}
 
 /**
  * How a cut turned out. `ok`: a closed outline, so both the arc and the loop are measured. `open`: the outline
@@ -85,11 +90,13 @@ export interface Measurement {
   id: string;
   name: string;
   kind: MeasurementKind;
-  /** Set for a slice; null for a straight line. */
+  /** Set for a slice; null for other kinds. */
   slice: SliceCut | null;
-  /** Start point in scene units; null until placed. */
+  /** Set for a circle; null for other kinds. */
+  circle: CircleFit | null;
+  /** Start point in scene units; for a circle, its center (null until the 3 points are placed). */
   a: Vec3 | null;
-  /** End point in scene units; null until placed. */
+  /** End point in scene units; for a circle, the edge point (null until placed). */
   b: Vec3 | null;
   colorIndex: number;
   visible: boolean;
