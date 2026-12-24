@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { Download, Ruler } from 'lucide-react';
+import { Download, Pencil } from 'lucide-react';
 import { PanelHeader } from '@/components/PanelHeader';
 import { Button } from '@/components/ui/Button';
 import { useStores } from '@/hooks/useStores';
@@ -14,15 +14,18 @@ export const MeasurementPanel = observer(function MeasurementPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mx-4 mt-4 flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
-        <Ruler aria-hidden className="size-4 shrink-0" />
-        <span className="flex-1">Calibration: A → B = {calibration.summary} ({calibrationMode(calibration.mode).name})</span>
+      <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-yellow-300 bg-yellow-50 py-3 pr-3 pl-4 text-sm text-amber-900">
+        <span className="flex-1">
+          Calibration: {calibration.summary} ({calibrationMode(calibration.mode).name.toLowerCase()})
+        </span>
         <button
           type="button"
           onClick={() => workspace.openStep('calibrate')}
-          className="cursor-pointer font-semibold underline-offset-2 hover:underline"
+          aria-label="Change calibration"
+          title="Change calibration"
+          className="cursor-pointer rounded p-1 hover:bg-yellow-100"
         >
-          Change
+          <Pencil aria-hidden className="size-4" />
         </button>
       </div>
 
