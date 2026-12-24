@@ -15,6 +15,15 @@
 
   body {
     @apply bg-gray-50 font-sans text-gray-900 antialiased;
+    /* An app, not a document: labels and panel text cannot be selected (clicks and drags on the model would otherwise highlight them). */
+    user-select: none;
+  }
+
+  /* Typed values stay selectable and editable. */
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
   }
 
   :focus-visible {
