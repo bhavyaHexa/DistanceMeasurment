@@ -10,8 +10,8 @@ import { planeFrame, sliceLength, sliceModel, type PlaneFrame } from '@/utils/sl
 import { formatLength, sceneToUnit } from '@/utils/units';
 import type { RootStore } from './RootStore';
 
-/** Default reported length for new measurements: the vertical component. */
-const DEFAULT_MODE: MeasureMode = 'y';
+/** New measurements report the direct (straight-line) length; ΔX, ΔY or ΔZ can be picked after. */
+const DEFAULT_MODE: MeasureMode = 'euclidean';
 
 /** The cutting plane is drawn this many times the model's radius across until it is resized. */
 const DEFAULT_PLANE_FACTOR = 2.4;
