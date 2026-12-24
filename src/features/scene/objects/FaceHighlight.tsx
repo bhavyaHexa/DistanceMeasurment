@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Line } from '@react-three/drei';
+import { Line } from './Line';
 import { DoubleSide } from 'three';
 import type { Vec3 } from '@/types/geometry';
 

@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei';
+import { Line } from './Line';
 import { Move3d, MoveHorizontal, MoveVertical } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { useStores } from '@/hooks/useStores';

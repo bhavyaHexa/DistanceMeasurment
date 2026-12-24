@@ -27,6 +27,30 @@ export function pickModelPoint(
   return raycaster.intersectObject(model, true)[0]?.point.toArray() ?? null;
 }
 
+const _normalMatrix = new THREE.Matrix3();
+const _normal = new THREE.Vector3();
+
+/** The model's surface under screen position (clientX, clientY): the point and the unit normal of the face hit. */
+export function pickModelHit(
+  clientX: number,
+  clientY: number,
+  camera: THREE.Camera,
+  canvas: HTMLElement,
+  model: THREE.Object3D,
+): { point: Vec3; normal: Vec3 | null } | null {
+  const rect = canvas.getBoundingClientRect();
+  ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(model, true)[0];
+  if (!hit) return null;
+  let normal: Vec3 | null = null;
+  if (hit.face) {
+    _normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+    normal = _normal.copy(hit.face.normal).applyMatrix3(_normalMatrix).normalize().toArray();
+  }
+  return { point: hit.point.toArray(), normal };
+}
+
 /** The point, edge or face (per `filter`) under screen position (clientX, clientY), or null. */
 export function pickEntity(
   filter: SelectionFilter,

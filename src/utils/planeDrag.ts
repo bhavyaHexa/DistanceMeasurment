@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
-import type { Circle } from './circle';
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -37,45 +36,77 @@ export function rayOnPlane(ray: THREE.Ray, center: Vec3, normal: Vec3): Vec3 | n
   return ray.intersectPlane(plane, new THREE.Vector3())?.toArray() ?? null;
 }
 
-/** A pointer closer than this many pixels to the fitted circle snaps onto it. */
-const CIRCLE_SNAP_PX = 14;
+/**
+ * Segment points this many pixels or less farther from the pointer than the nearest one count as tied on screen
+ * (e.g. the near and far side of the model seen edge-on); the one nearest the surface under the pointer wins.
+ */
+const SURFACE_TIE_PX = 6;
 
 /**
- * Projects screen position (clientX, clientY) onto the plane through `center` with the given `normal`.
- * When `snapTo` is given, snaps to the point on that circle in the same direction from `snapTo.center`
- * if it is within CIRCLE_SNAP_PX pixels of the pointer on screen.
+ * Follows the pointer along fixed segments on the model's surface (see `planeCut`), so a handle dragged with it never
+ * leaves the mesh. Screen positions are worked out once: the camera cannot move during a drag.
+ *
+ * For a pointer position it returns the segment point nearest the pointer on screen, however far the pointer is from
+ * the line: the handle slides along the line as close to the pointer as it can, so it never freezes, and it is never
+ * in empty space. Null only when no segment is on screen.
+ * Where several are about as near (within SURFACE_TIE_PX), the one nearest `surfaceHit` (where the pointer meets the
+ * visible surface) wins, so the handle stays on the side the user is pointing at. Nothing depends on where the handle
+ * was, so it moves with the pointer instead of trailing behind it.
  */
-export function pointerOnCirclePlane(
-  clientX: number,
-  clientY: number,
-  camera: THREE.Camera,
-  canvas: HTMLElement,
-  center: Vec3,
-  normal: Vec3,
-  snapTo: Circle | null,
-): Vec3 | null {
-  const ray = pointerRay(clientX, clientY, camera, canvas);
-  const point = rayOnPlane(ray, center, normal);
-  if (!point || !snapTo) return point;
-
-  const dx = point[0] - snapTo.center[0];
-  const dy = point[1] - snapTo.center[1];
-  const dz = point[2] - snapTo.center[2];
-  const dist = Math.hypot(dx, dy, dz);
-  if (dist === 0) return point;
-
-  const scale = snapTo.radius / dist;
-  const candidate: Vec3 = [
-    snapTo.center[0] + dx * scale,
-    snapTo.center[1] + dy * scale,
-    snapTo.center[2] + dz * scale,
-  ];
-  const projected = new THREE.Vector3(...candidate).project(camera);
-  if (projected.z <= -1 || projected.z >= 1) return point;
+export function surfaceFollower(segments: number[], camera: THREE.Camera, canvas: HTMLElement) {
   const rect = canvas.getBoundingClientRect();
-  const sx = ((projected.x + 1) / 2) * rect.width + rect.left;
-  const sy = ((1 - projected.y) / 2) * rect.height + rect.top;
-  return Math.hypot(clientX - sx, clientY - sy) <= CIRCLE_SNAP_PX ? candidate : point;
+  const count = segments.length / 3;
+  const screen = new Float32Array(count * 2);
+  const visible = new Uint8Array(count);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    v.set(segments[i * 3], segments[i * 3 + 1], segments[i * 3 + 2]).project(camera);
+    screen[i * 2] = ((v.x + 1) / 2) * rect.width + rect.left;
+    screen[i * 2 + 1] = ((1 - v.y) / 2) * rect.height + rect.top;
+    visible[i] = v.z > -1 && v.z < 1 ? 1 : 0;
+  }
+  // Per segment, for the latest pointer: how far it is on screen and where along it (t) the nearest point is.
+  const segmentCount = count / 2;
+  const pixels = new Float32Array(segmentCount);
+  const along = new Float32Array(segmentCount);
+
+  return (clientX: number, clientY: number, surfaceHit: Vec3 | null): Vec3 | null => {
+    let nearest = Infinity;
+    for (let s = 0; s < segmentCount; s++) {
+      const i = s * 2;
+      pixels[s] = Infinity;
+      if (!visible[i] || !visible[i + 1]) continue;
+      const ax = screen[i * 2];
+      const ay = screen[i * 2 + 1];
+      const dx = screen[i * 2 + 2] - ax;
+      const dy = screen[i * 2 + 3] - ay;
+      const lengthSq = dx * dx + dy * dy;
+      const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((clientX - ax) * dx + (clientY - ay) * dy) / lengthSq));
+      const px = Math.hypot(clientX - (ax + t * dx), clientY - (ay + t * dy));
+      pixels[s] = px;
+      along[s] = t;
+      if (px < nearest) nearest = px;
+    }
+    if (nearest === Infinity) return null;
+
+    let best: Vec3 | null = null;
+    let bestScore = Infinity;
+    const limit = nearest + SURFACE_TIE_PX;
+    for (let s = 0; s < segmentCount; s++) {
+      if (pixels[s] > limit) continue;
+      const p = s * 6;
+      const t = along[s];
+      const x = segments[p] + t * (segments[p + 3] - segments[p]);
+      const y = segments[p + 1] + t * (segments[p + 4] - segments[p + 1]);
+      const z = segments[p + 2] + t * (segments[p + 5] - segments[p + 2]);
+      const score = surfaceHit ? Math.hypot(x - surfaceHit[0], y - surfaceHit[1], z - surfaceHit[2]) : pixels[s];
+      if (score < bestScore) {
+        bestScore = score;
+        best = [x, y, z];
+      }
+    }
+    return best;
+  };
 }
 
 /** Outline points nearer than this many pixels to the best one on screen count as tied, so nearness in 3D decides. */

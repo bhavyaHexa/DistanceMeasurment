@@ -1,4 +1,5 @@
-import { Html, Line } from '@react-three/drei';
+import { Html } from '@react-three/drei';
+import { Line } from './Line';
 import type { Axis, Vec3 } from '@/types/geometry';
 import { axisLegs, midpoint } from '@/utils/geometry';
 import { AXIS_COLORS } from '@/utils/measureColors';

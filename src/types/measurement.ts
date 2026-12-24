@@ -10,6 +10,8 @@ export type MeasurementKind = 'line' | 'slice' | 'circle';
 /** The points clicked to find a circle; three once it is known. */
 export interface CircleFit {
   points: Vec3[];
+  /** Report the radius instead of the diameter (the default). */
+  radius?: boolean;
 }
 
 /**

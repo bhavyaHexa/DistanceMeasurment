@@ -1,17 +1,25 @@
 {
   "projectName": "Egg-Shaped Chair",
-  "savedAt": "2026-12-21T00:18:46Z",
-  "displayUnit": "in",
+  "savedAt": "2026-12-24T10:00:51.829Z",
   "measurementData": {
     "version": 2,
     "calibration": {
-      "calA": null,
-      "calB": null,
-      "calLength": null,
+      "calA": [
+        -10.069593906402588,
+        12.06550774115204,
+        -0.2203652909723326
+      ],
+      "calB": [
+        -7.554840564727783,
+        16.344708974846903,
+        -5.658795040765021
+      ],
+      "calLength": 10,
       "calUnit": "in",
       "calMode": "y"
     },
     "measurements": [],
-    "nextColorIndex": 0
-  }
+    "nextColorIndex": 3
+  },
+  "displayUnit": "in"
 }

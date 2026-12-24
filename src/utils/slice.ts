@@ -81,6 +81,15 @@ export function warmSliceCache(root: THREE.Object3D) {
   worldModel(root);
 }
 
+/**
+ * Where the plane through `point` with unit `normal` crosses the model's surface, as separate segments: a flat list
+ * of segment ends, six numbers (two points) per segment. Empty when the plane misses the model.
+ */
+export function planeCut(root: THREE.Object3D, normal: Vec3, point: Vec3): number[] {
+  const model = worldModel(root);
+  return model ? cutTriangles(model, normal, dot(normal, point)) : [];
+}
+
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

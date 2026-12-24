@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei';
+import { Line } from './Line';
 import type { Vec3 } from '@/types/geometry';
 
 interface SegmentLineProps {

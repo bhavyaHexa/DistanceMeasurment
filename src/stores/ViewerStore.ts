@@ -94,6 +94,10 @@ export class ViewerStore {
 
   dragTo(point: Vec3) {
     if (!this.drag) return;
+    // The pointer moves every frame, but the point often stays put (e.g. at the nearest spot of a line it slides on).
+    // Changing nothing must not re-render the scene and panels.
+    const { current } = this.drag;
+    if (point[0] === current[0] && point[1] === current[1] && point[2] === current[2]) return;
     this.drag = { ...this.drag, current: point };
     this.movePoint(this.drag.target, point);
   }

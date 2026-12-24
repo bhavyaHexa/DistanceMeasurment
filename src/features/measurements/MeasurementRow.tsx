@@ -8,6 +8,7 @@ import type { Measurement } from '@/types/measurement';
 import { cn } from '@/utils/cn';
 import { measureColor } from '@/utils/measureColors';
 import { AxisSwitch } from './AxisSwitch';
+import { CircleControls } from './CircleControls';
 import { SliceControls } from './SliceControls';
 
 function placingPrompt(m: Measurement): string {
@@ -92,7 +93,9 @@ export const MeasurementRow = observer(function MeasurementRow({ measurement: m 
       {isSelected &&
         (m.kind === 'slice' ? (
           <SliceControls measurement={m} />
-        ) : m.kind === 'circle' ? null : (
+        ) : m.kind === 'circle' ? (
+          <CircleControls measurement={m} />
+        ) : (
           <AxisSwitch measurement={m} />
         ))}
     </li>

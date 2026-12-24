@@ -1,4 +1,5 @@
-import { Html, Line } from '@react-three/drei';
+import { Html } from '@react-three/drei';
+import { Line } from './Line';
 import { observer } from 'mobx-react-lite';
 import { useStores } from '@/hooks/useStores';
 import type { SceneEntity } from '@/types/selection';

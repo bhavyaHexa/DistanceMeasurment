@@ -67,14 +67,22 @@ export class MeasurementStore {
 
   /**
    * Length of `m` in the display unit. For a line that is the given mode (defaulting to the row's chosen
-   * mode); a slice reports the length of its cut outline, per its Arc/Loop setting; a circle reports `Ø <diameter>`.
+   * mode); a slice reports the length of its cut outline, per its Arc/Loop setting; a circle reports `Ø <diameter>` or
+   * `R <radius>`, per its Diameter/Radius setting.
    */
   formatValue(m: Measurement, mode: MeasureMode = m.selectedAxis): string {
     const scale = this.root.calibration.metersPerSceneUnit;
     if (!m.a || !m.b || scale === null) return '—';
-    if (m.kind === 'circle') return `Ø ${this.formatScene(2 * distance(m.a, m.b))}`;
+    if (m.kind === 'circle') return this.formatCircle(m, m.circle?.radius ? 'radius' : 'diameter');
     const sceneLength = m.slice ? sliceLength(m.slice) : segmentLength(m.a, m.b, mode);
     return sceneLength === null ? '—' : this.formatScene(sceneLength);
+  }
+
+  /** A circle's diameter (`Ø …`) or radius (`R …`) in the display unit, or '—' if it has none. */
+  formatCircle(m: Measurement, which: 'diameter' | 'radius'): string {
+    if (!m.a || !m.b || this.root.calibration.metersPerSceneUnit === null) return '—';
+    const radius = distance(m.a, m.b);
+    return which === 'radius' ? `R ${this.formatScene(radius)}` : `Ø ${this.formatScene(2 * radius)}`;
   }
 
   /** The circle fitted from a circle measurement's 3 clicked points, or null if not yet fitted. */
@@ -184,7 +192,20 @@ export class MeasurementStore {
     this.finishPlacing(placing.id);
   }
 
+  /**
+   * Moves one point of a measurement. A circle's centre carries the whole circle with it: the edge point moves by the
+   * same amount, so the circle keeps its size (its edge point alone resizes it).
+   */
   movePoint(id: string, end: PointEnd, point: Vec3) {
+    const m = this.items.find((item) => item.id === id);
+    if (m?.kind === 'circle' && end === 'a' && m.a && m.b) {
+      // Moving the centre carries the whole circle: edge point, size, tilt and its plane (the clicked points) move along.
+      const [dx, dy, dz] = [point[0] - m.a[0], point[1] - m.a[1], point[2] - m.a[2]];
+      const shift = (p: Vec3): Vec3 => [p[0] + dx, p[1] + dy, p[2] + dz];
+      const circle = m.circle && { ...m.circle, points: m.circle.points.map(shift) };
+      this.update(id, { a: point, b: shift(m.b), ...(circle && { circle }) });
+      return;
+    }
     this.update(id, { [end]: point });
   }
 
@@ -224,6 +245,14 @@ export class MeasurementStore {
   setSlice(id: string, patch: Partial<Pick<SliceCut, 'tilt' | 'offset' | 'size' | 'loop'>>) {
     const slice = this.items.find((m) => m.id === id)?.slice;
     if (slice) this.update(id, { slice: { ...slice, ...patch } });
+  }
+
+  /** Chooses whether a circle reports its radius or its diameter (the default). */
+  setCircleRadius(id: string, radius: boolean) {
+    const circle = this.items.find((m) => m.id === id)?.circle;
+    if (!circle || (circle.radius === true) === radius) return;
+    this.update(id, { circle: radius ? { points: circle.points, radius: true } : { points: circle.points } });
+    this.root.history.push(() => this.update(id, { circle }));
   }
 
   /** Switches a closed slice to the portion on the other side between S and E. */
@@ -332,7 +361,7 @@ export class MeasurementStore {
       b: m.b && remap(m.b),
       // The saved outline is in the old frame: drop it, and it is cut again once the model is there.
       slice: m.slice && { ...m.slice, viewDir: turn(m.slice.viewDir), start: remap(m.slice.start), end: remap(m.slice.end), result: null },
-      circle: m.circle && { points: m.circle.points.map(remap) },
+      circle: m.circle && { ...m.circle, points: m.circle.points.map(remap) },
     }));
   }
 

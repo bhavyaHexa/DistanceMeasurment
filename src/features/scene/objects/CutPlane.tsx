@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei';
+import { Line } from './Line';
 import * as THREE from 'three';
 import type { Vec3 } from '@/types/geometry';
 import type { PlaneFrame } from '@/utils/slice';

@@ -35,10 +35,11 @@ export function buildMeasurementsCsv({
   for (const m of measurements) {
     if (!m.visible || !m.a || !m.b) continue;
     const isCircle = m.kind === 'circle';
-    // A slice's value is the length of its cut outline; a circle's is its diameter; dx, dy, dz stay the straight A-B offsets.
-    const length = m.slice ? sliceLength(m.slice) : isCircle ? 2 * distance(m.a, m.b) : distance(m.a, m.b);
+    const isRadius = isCircle && m.circle?.radius === true;
+    // A slice's value is the length of its cut outline; a circle's is its diameter or radius; dx, dy, dz stay the straight A-B offsets.
+    const length = m.slice ? sliceLength(m.slice) : isCircle && !isRadius ? 2 * distance(m.a, m.b) : distance(m.a, m.b);
     const value = metersPerSceneUnit === null || length === null ? '' : toUnit(length);
-    const type = m.slice ? (m.slice.loop ? 'slice loop' : 'slice arc') : isCircle ? 'diameter' : 'line';
+    const type = m.slice ? (m.slice.loop ? 'slice loop' : 'slice arc') : isRadius ? 'radius' : isCircle ? 'diameter' : 'line';
     lines.push(
       [
         quote(m.name),

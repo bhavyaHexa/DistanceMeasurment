@@ -3,19 +3,22 @@ import { useThree } from '@react-three/fiber';
 import { useStores } from '@/hooks/useStores';
 import type { Vec3 } from '@/types/geometry';
 import type { DragTarget } from '@/types/workspace';
-import { nearestOnLine, nearestOnOutline, pointerOnCirclePlane, pointerRay, rayOnPlane } from '@/utils/planeDrag';
+import { nearestOnLine, nearestOnOutline, pointerRay, rayOnPlane } from '@/utils/planeDrag';
 import { pickModelPoint } from '@/utils/picking';
+import { circleHandleDragger } from '@/utils/circleEdge';
 
 /**
  * Returns a pointer-down handler that drags `target`: points slide across the model surface; the ends of a slice's
  * measured part slide along its cut outline; a slice's plane follows the pointer along its axis (position) or across
- * itself (size).
+ * itself (size); a circle's centre and edge point stay in the circle's plane and on the model (circleHandleDragger).
  */
 export function usePointDrag(target: DragTarget, position: Vec3) {
   const { model, viewer, measurements } = useStores();
   const { camera, gl } = useThree();
   /** Ends this marker's drag; set while a drag is in progress. */
   const stopDrag = useRef<(() => void) | null>(null);
+  /** For a circle's handles: where they go for each pointer position. Built once per drag, from the circle at its start. */
+  const circleDrag = useRef<ReturnType<typeof circleHandleDragger> | null>(null);
 
   // A marker can unmount mid-drag (e.g. its measurement is deleted); end its drag cleanly.
   useEffect(() => () => stopDrag.current?.(), []);
@@ -41,19 +44,18 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
     if (target.kind === 'measurement') {
       const measurement = measurements.items.find((m) => m.id === target.id);
       if (measurement?.kind === 'circle') {
-        const circle = measurements.circleOf(measurement);
-        if (!circle) return null;
-        // Only the edge point is draggable. It keeps to the circle's plane and locks onto the clicked circle when near.
-        const snapTo = viewer.snapToEdges ? circle : null;
-        return pointerOnCirclePlane(
-          move.clientX,
-          move.clientY,
+        if (!measurement.circle || !model.scene || !measurement.a || !measurement.b) return null;
+        // Both handles (the centre moves the circle, the edge point resizes it) stay in the circle's plane and on the
+        // model: free over a flat face in the plane, else along where the plane cuts the model. Set up once per drag.
+        circleDrag.current ??= circleHandleDragger(
+          model.scene,
+          measurement.circle,
+          measurement.b,
+          measurement.a,
           camera,
           gl.domElement,
-          circle.center,
-          circle.normal,
-          snapTo,
         );
+        return circleDrag.current(move.clientX, move.clientY);
       }
     }
     if (!model.scene) return null;
@@ -63,6 +65,7 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
 
   return (event: ReactPointerEvent) => {
     event.stopPropagation();
+    circleDrag.current = null;
     viewer.startDrag(target, position);
 
     let pendingMove: PointerEvent | null = null;
@@ -86,6 +89,7 @@ export function usePointDrag(target: DragTarget, position: Vec3) {
       cancelAnimationFrame(frame);
       applyPending(); // keep the final position if the release beat the next frame
       stopDrag.current = null;
+      circleDrag.current = null;
       viewer.endDrag();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onEnd);

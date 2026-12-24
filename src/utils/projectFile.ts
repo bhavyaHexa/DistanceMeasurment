@@ -97,7 +97,7 @@ function parseCircle(raw: unknown): CircleFit | null {
   if (!isObject(raw)) return null;
   const points = asVec3List(raw.points);
   if (!points || points.length !== 3 || !circleThrough(points)) return null;
-  return { points };
+  return raw.radius === true ? { points, radius: true } : { points };
 }
 
 function parseMeasurement(raw: unknown): SavedMeasurement | null {
